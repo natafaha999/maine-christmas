@@ -134,9 +134,28 @@ showTab(localStorage.getItem("xmas:tab") || "days");
 let photoIdx = 0;
 let photoTimer = null;
 
+// Each photo becomes a CSS class (.ph-0, .ph-1, …) so day banners and the page background
+// can reuse it without copying the image data around on every update.
+let photoCssKey = "";
+function updatePhotoCss() {
+  const key = state.photos.map((p) => p.id).join(",");
+  if (key === photoCssKey) return;
+  photoCssKey = key;
+  let tag = $("#photo-css");
+  if (!tag) {
+    tag = document.createElement("style");
+    tag.id = "photo-css";
+    document.head.append(tag);
+  }
+  tag.textContent = state.photos.map((p, i) => `.ph-${i}{background-image:url("${p.data}")}`).join("\n");
+  renderDays();
+}
+
 function renderPhotos() {
+  updatePhotoCss();
   const el = $("#photos");
   const photos = state.photos;
+  $("#bg").className = photos.length ? `ph-${((photoIdx % photos.length) + photos.length) % photos.length}` : "";
   if (!photos.length) {
     el.className = "hero empty-hero";
     el.innerHTML = `<div class="hero-empty"><div class="hero-emoji">🎄🦞🌊</div>
@@ -250,7 +269,11 @@ function renderDays() {
           </button>`).join("") : `<div class="empty">Nothing planned yet</div>`}
       </div>`;
     }).join("");
-    return `<div class="card day ${day === todayIso ? "today" : ""}" id="day-${day}"><h2>${fmtDay(day)}</h2>${DAY_LABELS[day] ? `<div class="day-label">${esc(DAY_LABELS[day])}</div>` : ""}${slots}</div>`;
+    const n = state.photos.length;
+    const photo = n ? `has-photo ph-${(DAYS.indexOf(day) + 1) % n}` : "";
+    return `<div class="card day ${day === todayIso ? "today" : ""}" id="day-${day}">
+      <div class="day-head ${photo}"><h2>${fmtDay(day)}</h2>${DAY_LABELS[day] ? `<div class="day-label">${esc(DAY_LABELS[day])}</div>` : ""}</div>
+      ${slots}</div>`;
   }).join("");
 
   el.querySelectorAll("[data-add]").forEach((b) => {

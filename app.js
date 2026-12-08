@@ -1,5 +1,5 @@
 import { createStore, applySeeds } from "./store.js";
-import { DAYS, DAY_LABELS, MEAL_SLOTS, SHOPPING_CATEGORIES } from "./firebase-config.js";
+import { DAYS, DAY_LABELS, DAY_SLOTS, MEAL_SLOTS, SHOPPING_CATEGORIES } from "./firebase-config.js";
 import { SEEDS } from "./seed.js";
 
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -109,7 +109,7 @@ function chefSelect(day, slot) {
 function renderDays() {
   const el = $("#tab-days");
   el.innerHTML = DAYS.map((day) => {
-    const slots = MEAL_SLOTS.map((slot) => {
+    const slots = (DAY_SLOTS[day] || MEAL_SLOTS).map((slot) => {
       const dishes = state.meals.filter((m) => m.day === day && m.slot === slot);
       return `<div class="slot">
         <div class="slot-head">

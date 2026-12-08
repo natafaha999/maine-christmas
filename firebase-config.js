@@ -24,6 +24,11 @@ export const DAY_LABELS = {
 
 export const MEAL_SLOTS = ["Breakfast", "Lunch", "Dinner", "Snacks & drinks"];
 
+// Days that don't have every meal (e.g. arrival day). Any day not listed gets all MEAL_SLOTS.
+export const DAY_SLOTS = {
+  "2026-12-20": ["Dinner", "Snacks & drinks"], // arriving that afternoon
+};
+
 export const SHOPPING_CATEGORIES = [
   "Produce",
   "Meat & seafood",

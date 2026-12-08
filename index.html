@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Christmas in Maine — Food Plan</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>" />
-  <link rel="stylesheet" href="styles.css?v=202612081951" />
+  <link rel="stylesheet" href="styles.css?v=202612081953" />
 </head>
 <body>
   <div id="bg" aria-hidden="true"></div>
@@ -149,6 +149,7 @@
         <label>Bottles<input name="bottles" type="number" min="0" step="1" inputmode="numeric" style="width:5rem" /></label>
         <label>≈ $ per bottle<input name="value" type="number" min="0" step="1" inputmode="numeric" placeholder="e.g. 40" style="width:6.5rem" /></label>
         <label class="check buy-check"><input type="checkbox" name="buy" /> Need to buy</label>
+        <p id="price-hint" class="price-hint small" hidden></p>
       </div>
       <div id="supply-fields" class="row wrap" hidden>
         <label>Type<select name="supplyKind"><option>Breakfast</option><option>Snack</option><option>Drink</option></select></label>
@@ -178,6 +179,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="app.js?v=202612081951"></script>
+  <script type="module" src="app.js?v=202612081953"></script>
 </body>
 </html>

@@ -8,7 +8,7 @@
 // The Firestore rules (pasted into the Firebase console, NOT stored in this public repo) only allow
 // the one correct key, so without the password nobody can read or write anything.
 
-import { firebaseConfig } from "./firebase-config.js?v=202612081951";
+import { firebaseConfig } from "./firebase-config.js?v=202612081953";
 
 const FB = "https://www.gstatic.com/firebasejs/10.12.2";
 

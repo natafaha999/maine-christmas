@@ -1,6 +1,6 @@
-import { createStore, applySeeds, familyKey, isPreview, WrongPassword } from "./store.js?v=202612081951";
-import { DAYS, DAY_LABELS, DAY_SLOTS, MEAL_SLOTS, SHOPPING_CATEGORIES } from "./firebase-config.js?v=202612081951";
-import { SEEDS } from "./seed.js?v=202612081951";
+import { createStore, applySeeds, familyKey, isPreview, WrongPassword } from "./store.js?v=202612081953";
+import { DAYS, DAY_LABELS, DAY_SLOTS, MEAL_SLOTS, SHOPPING_CATEGORIES } from "./firebase-config.js?v=202612081953";
+import { SEEDS } from "./seed.js?v=202612081953";
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const esc = (s = "") =>
@@ -353,7 +353,7 @@ function dishMeta(d, chef = "") {
   const ings = (d.ingredients || []).length;
   return [
     d.slot === "Snacks" && [SUPPLY_ICON[d.supplyKind || "Snack"] + " " + (d.supplyKind || "Snack"), d.where && "from " + esc(d.where), d.buy && "🛒 on list"].filter(Boolean).join(" · "),
-    d.slot === "Wine" && [d.vintage, d.wineType, d.bottles && plur(+d.bottles, "bottle"), d.value && `≈ $${d.value} ea`].filter(Boolean).join(" · "),
+    d.slot === "Wine" && [d.vintage, d.wineType, d.bottles && plur(+d.bottles, "bottle"), d.value && `≈ $${d.value} ea${d.valueEst ? " (est.)" : ""}`].filter(Boolean).join(" · "),
     d.cook && d.cook !== chef && "🙋 " + esc(d.cook),
     d.slot === "Wine" && d.buy && "🛒 to buy",
     d.slot !== "Wine" && ings && `🛒 ${plur(ings, "item")}`,
@@ -598,6 +598,56 @@ document.querySelectorAll("#tab-sweets [data-new], #tab-wine [data-new], #tab-sn
   b.onclick = () => openDish({ slot: b.dataset.new, day: "", ...(b.dataset.new === "Snacks" ? { buy: true } : {}) });
 });
 
+// ---------- rough retail price guide (US $ per bottle) ----------
+const PRICE_GUIDE = [
+  [/opus one/i, 450, "Opus One"],
+  [/dom p[eé]rignon|cristal|\bkrug\b|salon/i, 280, "prestige Champagne"],
+  [/caymus|silver oak|jordan|stag'?s leap/i, 90, "this Napa producer"],
+  [/veuve|clicquot|mo[eë]t|bollinger|taittinger|laurent[- ]perrier|piper|ruinart|billecart/i, 60, "big-house Champagne"],
+  [/champagne/i, 55, "Champagne"],
+  [/cr[eé]mant/i, 25, "Crémant"],
+  [/prosecco|cava/i, 15, "Prosecco / Cava"],
+  [/barolo|barbaresco|brunello|amarone/i, 65, "Barolo / Brunello"],
+  [/ch[aâ]teauneuf/i, 50, "Châteauneuf-du-Pape"],
+  [/pauillac|margaux|julien|pomerol|[eé]milion/i, 70, "classed Bordeaux"],
+  [/bordeaux/i, 30, "Bordeaux"],
+  [/meursault|puligny|chassagne|gevrey|vosne|chambolle|nuits/i, 80, "village Burgundy"],
+  [/burgundy|bourgogne/i, 35, "Burgundy"],
+  [/chablis/i, 35, "Chablis"],
+  [/sancerre|pouilly/i, 32, "Sancerre"],
+  [/napa/i, 60, "Napa"],
+  [/sauternes|tokaji|ice ?wine/i, 40, "dessert wine"],
+  [/\bport\b|porto/i, 25, "Port"],
+  [/rioja/i, 22, "Rioja"],
+  [/chianti/i, 20, "Chianti"],
+  [/muscadet/i, 15, "Muscadet"],
+  [/gr[uü]ner/i, 18, "Grüner Veltliner"],
+  [/riesling/i, 20, "Riesling"],
+  [/pinot noir/i, 25, "Pinot Noir"],
+  [/cabernet|\bcab\b/i, 25, "Cabernet"],
+  [/syrah|shiraz/i, 20, "Syrah"],
+  [/malbec/i, 16, "Malbec"],
+  [/chardonnay/i, 20, "Chardonnay"],
+  [/sauvignon blanc/i, 16, "Sauvignon Blanc"],
+  [/pinot gri[gs]/i, 15, "Pinot Grigio"],
+  [/moscato/i, 14, "Moscato"],
+];
+const TYPE_PRICE = { Red: 20, White: 18, Sparkling: 20, "Rosé": 16, Dessert: 25, Other: 20 };
+function priceGuess(name, type) {
+  const hit = PRICE_GUIDE.find(([re]) => re.test(name || ""));
+  return hit ? { price: hit[1], why: hit[2] } : { price: TYPE_PRICE[type] || 20, why: `an everyday ${String(type || "bottle").toLowerCase()}` };
+}
+function updatePriceHint() {
+  if (!editing || editing.slot !== "Wine") return;
+  const g = priceGuess(form.dish.value, form.wineType.value);
+  form.value.placeholder = `≈ ${g.price}`;
+  const hint = $("#price-hint");
+  hint.hidden = false;
+  hint.innerHTML = `Typical price for ${esc(g.why)}: about <b>$${g.price}</b>${form.value.value ? "" : " (used if left blank)"}
+    <button type="button" class="link small" id="use-price">Use $${g.price}</button>`;
+  $("#use-price").onclick = () => { form.value.value = g.price; updatePriceHint(); };
+}
+
 // Gather label photos into files the phone can share/save (to send to Claude for values and notes).
 async function shareLabels() {
   const wines = itemsFor("Wine").filter((w) => w.label);
@@ -645,7 +695,8 @@ function openDish(meal) {
   form.bottles.value = meal.bottles ?? (meal.id ? "" : 2);
   form.buy.checked = !!meal.buy;
   form.vintage.value = meal.vintage || "";
-  form.value.value = meal.value || "";
+  form.value.value = meal.valueEst ? "" : meal.value || "";
+  $("#price-hint").hidden = true;
   $("#label-field").hidden = !wine;
   labelData = meal.label || "";
   showLabel();
@@ -670,8 +721,13 @@ function openDish(meal) {
   form.notes.value = meal.notes || "";
   form.ingredients.value = (meal.ingredients || []).map((i) => (i.qty ? `${i.qty} ${i.name}` : i.name)).join("\n");
   $("#dish-delete").hidden = !meal.id;
+  updatePriceHint();
   dlg.showModal();
 }
+form.dish.addEventListener("input", updatePriceHint);
+form.wineType.addEventListener("change", updatePriceHint);
+form.value.addEventListener("input", updatePriceHint);
+
 let labelData = "";
 function showLabel() {
   $("#label-preview").hidden = !labelData;
@@ -706,8 +762,12 @@ form.onsubmit = async (e) => {
     ingredients: wine ? [] : form.ingredients.value.split("\n").map(parseIngredient).filter(Boolean)
       .map(({ qty, name }) => ({ qty, name })),
   };
-  if (wine) Object.assign(data, { wineType: form.wineType.value, bottles: form.bottles.value, buy: form.buy.checked,
-    vintage: form.vintage.value.trim(), value: form.value.value, label: labelData });
+  if (wine) {
+    const typed = form.value.value;
+    Object.assign(data, { wineType: form.wineType.value, bottles: form.bottles.value, buy: form.buy.checked,
+      vintage: form.vintage.value.trim(), label: labelData,
+      value: typed || String(priceGuess(data.dish, form.wineType.value).price), valueEst: !typed });
+  }
   if (COURSES[editing.slot]) data.course = form.course.value;
   if (editing.slot === "Snacks") Object.assign(data, { ingredients: [], supplyKind: form.supplyKind.value, where: form.where.value.trim(), buy: form.supplyBuy.checked });
   if (editing.id) await store.update("meals", editing.id, data);

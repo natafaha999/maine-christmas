@@ -35,6 +35,7 @@
       <button role="tab" data-tab="days" aria-selected="true"><span class="ti">📅</span>Days</button>
       <button role="tab" data-tab="sweets" aria-selected="false"><span class="ti">🍪</span>Sweets</button>
       <button role="tab" data-tab="wine" aria-selected="false"><span class="ti">🍷</span>Cellar</button>
+      <button role="tab" data-tab="snacks" aria-selected="false"><span class="ti">🥨</span>Snacks</button>
       <button role="tab" data-tab="shopping" aria-selected="false"><span class="ti">🛒<span id="shop-count" class="pill"></span></span>Shopping</button>
       <button role="tab" data-tab="chat" aria-selected="false"><span class="ti">💬</span>Messages</button>
     </nav>
@@ -56,6 +57,14 @@
         <p class="muted small">Cookies, pies, cakes, candy… Who's making what, and when. Ingredients go on the shopping list.</p>
       </div>
       <div id="sweets-list"></div>
+    </section>
+
+    <section id="tab-snacks" class="tab" hidden>
+      <div class="card section-head">
+        <div class="row between"><h2>🥨 Snacks &amp; drinks</h2><button class="btn" data-new="Snacks">+ Add</button></div>
+        <p class="muted small">The house supply: breakfast options, snacks and drinks for the whole stay. Breakfast items show up as options on every breakfast.</p>
+      </div>
+      <div id="snacks-list"></div>
     </section>
 
     <section id="tab-wine" class="tab" hidden>
@@ -112,6 +121,11 @@
         <label>Bottles<input name="bottles" type="number" min="0" step="1" inputmode="numeric" style="width:5rem" /></label>
         <label>≈ $ per bottle<input name="value" type="number" min="0" step="1" inputmode="numeric" placeholder="e.g. 40" style="width:6.5rem" /></label>
         <label class="check buy-check"><input type="checkbox" name="buy" /> Need to buy</label>
+      </div>
+      <div id="supply-fields" class="row wrap" hidden>
+        <label>Type<select name="supplyKind"><option>Breakfast</option><option>Snack</option><option>Drink</option></select></label>
+        <label>From<input name="where" placeholder="e.g. Kport Bagel" style="width:10rem" /></label>
+        <label class="check buy-check"><input type="checkbox" name="supplyBuy" /> Put on shopping list</label>
       </div>
       <div id="label-field" hidden>
         <div class="row">

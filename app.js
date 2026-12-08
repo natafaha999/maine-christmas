@@ -139,7 +139,7 @@ function render() {
 }
 
 // ---------- tabs & screens (the address bar remembers where you are, so Back works) ----------
-const TABS = ["days", "sweets", "wine", "shopping", "chat"];
+const TABS = ["days", "sweets", "wine", "snacks", "shopping", "chat"];
 let currentDay = null;
 document.querySelectorAll(".tabs button").forEach((b) => {
   b.onclick = () => (location.hash = b.dataset.tab);
@@ -342,7 +342,10 @@ function chefSelect(day, slot) {
 }
 
 // ---------- days ----------
-const SPECIAL = { Sweets: { icon: "🍪", noun: "treat" }, Wine: { icon: "🍷", noun: "wine" } };
+const SPECIAL = { Sweets: { icon: "🍪", noun: "treat" }, Wine: { icon: "🍷", noun: "wine" }, Snacks: { icon: "🥨", noun: "snack or drink" } };
+const SUPPLY_ICON = { Breakfast: "🥯", Snack: "🥨", Drink: "🥤" };
+// Supply items are "on hand" from their day (or the whole stay if no day) onwards.
+const supplyOn = (day, kinds) => itemsFor("Snacks").filter((s) => kinds.includes(s.supplyKind || "Snack") && (!s.day || s.day <= day));
 const isSpecial = (slot) => slot in SPECIAL;
 const itemsFor = (slot, day) => state.meals.filter((m) => m.slot === slot && (day === undefined || m.day === day));
 const plur = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
@@ -350,6 +353,7 @@ const plur = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 function dishMeta(d, chef = "") {
   const ings = (d.ingredients || []).length;
   return [
+    d.slot === "Snacks" && [SUPPLY_ICON[d.supplyKind || "Snack"] + " " + (d.supplyKind || "Snack"), d.where && "from " + esc(d.where), d.buy && "🛒 on list"].filter(Boolean).join(" · "),
     d.slot === "Wine" && [d.vintage, d.wineType, d.bottles && plur(+d.bottles, "bottle"), d.value && `≈ $${d.value} ea`].filter(Boolean).join(" · "),
     d.cook && d.cook !== chef && "🙋 " + esc(d.cook),
     d.slot === "Wine" && d.buy && "🛒 to buy",
@@ -418,6 +422,15 @@ function courseOf(d) {
   return "Main";
 }
 
+function onHand(day, slot) {
+  const kinds = slot === "Breakfast" ? ["Breakfast"] : slot === "Snacks & drinks" ? ["Snack", "Drink"] : null;
+  if (!kinds) return "";
+  const list = supplyOn(day, kinds);
+  return list.length
+    ? `<div class="on-hand">${slot === "Breakfast" ? "🥯 Also on hand" : "🥨 In the house"}: ${esc(list.map((s) => s.dish).join(", "))} <a href="#snacks" class="small">edit</a></div>`
+    : "";
+}
+
 function slotHtml(day, slot) {
   const dishes = state.meals.filter((m) => m.day === day && m.slot === slot);
   const chef = chefOf(day, slot);
@@ -439,6 +452,7 @@ function slotHtml(day, slot) {
       ${courses ? "" : `<button class="btn ghost small" data-add="${day}|${esc(slot)}">+ Add</button>`}
     </div>
     ${body}
+    ${onHand(day, slot)}
     ${pairingHtml(dishes)}
   </div>`;
 }
@@ -453,7 +467,7 @@ function renderDays() {
       return `<div class="sum-line"><span class="sum-slot">${esc(slot)}</span>
         <span>${chef ? `<span class="sum-chef">👩‍🍳 ${esc(chef)}</span>` : ""}${esc(dishes.map((d) => d.dish).join(", "))}</span></div>`;
     }).join("");
-    const extras = Object.keys(SPECIAL).map((slot) => {
+    const extras = ["Sweets", "Wine"].map((slot) => {
       const list = itemsFor(slot, day);
       return list.length ? `<div class="sum-line"><span class="sum-slot">${SPECIAL[slot].icon}</span><span>${esc(list.map((d) => d.dish).join(", "))}</span></div>` : "";
     }).join("");
@@ -466,6 +480,7 @@ function renderDays() {
   if (!$("#tab-day").hidden) renderDayScreen();
   renderSpecial("Sweets");
   renderSpecial("Wine");
+  renderSupply();
 }
 
 // One day's own screen.
@@ -530,6 +545,20 @@ function bindDishButtons(el) {
   });
 }
 
+// ---------- snacks & drinks supply ----------
+function renderSupply() {
+  const list = itemsFor("Snacks");
+  const el = $("#snacks-list");
+  const groups = ["Breakfast", "Snack", "Drink"].map((k) => [k, list.filter((s) => (s.supplyKind || "Snack") === k)]).filter(([, l]) => l.length);
+  el.innerHTML = groups.length
+    ? groups.map(([k, l]) => `<div class="card"><h3 class="group-title">${SUPPLY_ICON[k]} ${k === "Breakfast" ? "Breakfast options" : k + "s"}</h3>
+        ${l.map((d) => dishButton(d)).join("")}
+        <button class="link small add-more" data-new="Snacks" data-kind="${k}">+ Add ${k.toLowerCase()}</button></div>`).join("")
+    : `<div class="card empty">Nothing yet. Tap <b>+ Add</b> to start the list.</div>`;
+  bindDishButtons(el);
+  el.querySelectorAll("[data-kind]").forEach((b) => (b.onclick = () => openDish({ slot: "Snacks", day: "", supplyKind: b.dataset.kind, buy: true })));
+}
+
 // ---------- sweets & wine tabs ----------
 function renderSpecial(slot) {
   const list = itemsFor(slot);
@@ -566,8 +595,8 @@ function renderSpecial(slot) {
   }
   bindDishButtons(el);
 }
-document.querySelectorAll("#tab-sweets [data-new], #tab-wine [data-new]").forEach((b) => {
-  b.onclick = () => openDish({ slot: b.dataset.new, day: "" });
+document.querySelectorAll("#tab-sweets [data-new], #tab-wine [data-new], #tab-snacks [data-new]").forEach((b) => {
+  b.onclick = () => openDish({ slot: b.dataset.new, day: "", ...(b.dataset.new === "Snacks" ? { buy: true } : {}) });
 });
 
 // Gather label photos into files the phone can share/save (to send to Claude for values and notes).
@@ -602,6 +631,7 @@ function openDish(meal) {
   const what = special ? SPECIAL[meal.slot].noun : meal.slot.toLowerCase();
   $("#dish-dialog-title").textContent = `${meal.id ? "Edit" : "Add"} ${what}${!special && meal.day ? " · " + shortDay(meal.day) : ""}`;
   $("#dish-label").textContent = wine ? "Wine" : special ? "What" : "Dish";
+  form.dish.value = meal.dish || "";
   form.dish.placeholder = wine ? "e.g. Napa cabernet" : special ? "e.g. Gingerbread cookies" : "e.g. Lobster stew";
   $("#day-field").hidden = !special;
   const courses = COURSES[meal.slot];
@@ -620,8 +650,20 @@ function openDish(meal) {
   $("#label-field").hidden = !wine;
   labelData = meal.label || "";
   showLabel();
-  $("#ingredients-field").hidden = wine;
-  $("#cook-label").textContent = wine ? "Who's bringing it" : "Who's making / bringing it";
+  const supply = meal.slot === "Snacks";
+  $("#supply-fields").hidden = !supply;
+  form.supplyKind.value = meal.supplyKind || "Snack";
+  form.where.value = meal.where || "";
+  form.supplyBuy.checked = !!meal.buy;
+  if (supply) {
+    $("#dish-label").textContent = "What";
+    form.dish.placeholder = "e.g. Bagels";
+    $("#day-field").firstChild.textContent = "Available from";
+  } else {
+    $("#day-field").firstChild.textContent = "Day";
+  }
+  $("#ingredients-field").hidden = wine || supply;
+  $("#cook-label").textContent = wine ? "Who's bringing it" : supply ? "Who's getting it" : "Who's making / bringing it";
   $("#cook-hint").hidden = special;
   form.cook.value = meal.id ? meal.cook || (special ? "" : chefOf(meal.day, meal.slot)) : special ? "" : chefOf(meal.day, meal.slot);
   $("#chef-list").innerHTML = chefNames().map((n) => `<option value="${esc(n)}">`).join("");
@@ -668,6 +710,7 @@ form.onsubmit = async (e) => {
   if (wine) Object.assign(data, { wineType: form.wineType.value, bottles: form.bottles.value, buy: form.buy.checked,
     vintage: form.vintage.value.trim(), value: form.value.value, label: labelData });
   if (COURSES[editing.slot]) data.course = form.course.value;
+  if (editing.slot === "Snacks") Object.assign(data, { ingredients: [], supplyKind: form.supplyKind.value, where: form.where.value.trim(), buy: form.supplyBuy.checked });
   if (editing.id) await store.update("meals", editing.id, data);
   else await store.add("meals", { ...data, addedBy: me });
   dlg.close();
@@ -700,11 +743,14 @@ function shoppingItems() {
     if (dayFilter.size && meal.day && !dayFilter.has(meal.day)) continue;
     const ings = meal.slot === "Wine"
       ? (meal.buy ? [{ qty: meal.bottles ? `${meal.bottles} bottle${+meal.bottles === 1 ? "" : "s"}` : "", name: meal.dish, category: "Drinks" }] : [])
-      : meal.ingredients || [];
+      : meal.slot === "Snacks"
+        ? (meal.buy ? [{ qty: "", name: meal.dish, category: meal.supplyKind === "Drink" ? "Drinks" : undefined,
+            label: [meal.cook && `${meal.cook} getting`, meal.where && `@ ${meal.where}`].filter(Boolean).join(" ") || "snack supply" }] : [])
+        : meal.ingredients || [];
     for (const ing of ings) {
       const key = ing.name.toLowerCase().replace(/\s+/g, " ");
       if (!byKey.has(key)) byKey.set(key, { key: "ing:" + key, name: ing.name, uses: [], category: ing.category || guessAisle(ing.name) });
-      byKey.get(key).uses.push({ qty: ing.qty, dish: meal.dish, day: meal.day });
+      byKey.get(key).uses.push({ qty: ing.qty, dish: ing.label || meal.dish, day: meal.slot === "Snacks" ? "" : meal.day });
     }
   }
   const checked = new Set(state.checked.map((c) => c.key));

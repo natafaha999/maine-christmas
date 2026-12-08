@@ -59,4 +59,29 @@ const BATCH_4 = {
   ],
 };
 
-export const SEEDS = [BATCH_1, BATCH_2, BATCH_3, BATCH_4];
+// The house snack & breakfast supply.
+const supply = (id, dish, supplyKind, extra = {}) =>
+  ({ id: "supply-" + id, slot: "Snacks", dish, supplyKind, cook: "Natasha", day: "2026-12-20", buy: true, notes: "", ingredients: [], ...extra });
+const BATCH_5 = {
+  meals: [
+    supply("bagels", "Bagels", "Breakfast", { where: "Kport Bagel", notes: "Picking up Sat or Sun" }),
+    supply("greek-yogurt", "Greek yogurt", "Breakfast"),
+    supply("fruit", "Fruit", "Breakfast"),
+    supply("mixed-nuts", "Mixed nuts", "Snack"),
+    supply("cheese", "Cheese", "Snack"),
+    supply("crackers", "Crackers", "Snack"),
+  ],
+};
+
+// Natasha's baking.
+const treat = (id, dish) => ({ id: "sweet-" + id, slot: "Sweets", dish, cook: "Natasha", day: "", notes: "", ingredients: [] });
+const BATCH_6 = {
+  meals: [
+    treat("sugar-cookies", "Sugar cookies"),
+    treat("buckeye-balls", "Buckeye balls"),
+    treat("choc-pistachio-thumbprints", "Chocolate pistachio thumbprint cookies"),
+    treat("cherry-cookies", "Cherry cookies"),
+  ],
+};
+
+export const SEEDS = [BATCH_1, BATCH_2, BATCH_3, BATCH_4, BATCH_5, BATCH_6];

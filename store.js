@@ -33,13 +33,15 @@ async function firebaseStore() {
     remove(col, id) {
       return fs.deleteDoc(fs.doc(db, col, id));
     },
-    async seedIfEmpty(seed) {
-      const any = await fs.getDocs(fs.query(fs.collection(db, "meals"), fs.limit(1)));
-      if (!any.empty) return;
-      const now = Date.now();
-      for (const [col, rows] of Object.entries(seed))
-        for (const [i, { id, ...doc }] of rows.entries())
-          await fs.setDoc(fs.doc(db, col, id), { ...doc, createdAt: now + i });
+    set(col, id, doc) {
+      return fs.setDoc(fs.doc(db, col, id), { createdAt: Date.now(), ...doc }, { merge: true });
+    },
+    async getSeedVersion() {
+      const d = await fs.getDoc(fs.doc(db, "meta", "seed"));
+      return d.exists() ? d.data().version : 0;
+    },
+    setSeedVersion(version) {
+      return fs.setDoc(fs.doc(db, "meta", "seed"), { version });
     },
   };
 }
@@ -73,13 +75,34 @@ function localStore() {
     async remove(col, id) {
       write(col, read(col).filter((r) => r.id !== id));
     },
-    async seedIfEmpty(seed) {
-      if (localStorage.getItem(key("meals"))) return;
-      const now = Date.now();
-      for (const [col, rows] of Object.entries(seed))
-        write(col, rows.map((r, i) => ({ ...r, createdAt: now + i })));
+    async set(col, id, doc) {
+      const rows = read(col);
+      const i = rows.findIndex((r) => r.id === id);
+      if (i >= 0) rows[i] = { ...rows[i], ...doc };
+      else rows.push({ id, createdAt: Date.now(), ...doc });
+      write(col, rows);
+    },
+    async getSeedVersion() {
+      const v = localStorage.getItem("xmas-meta:seed");
+      return v ? Number(v) : localStorage.getItem(key("meals")) ? 1 : 0; // earlier previews had v1 without a flag
+    },
+    async setSeedVersion(version) {
+      localStorage.setItem("xmas-meta:seed", String(version));
     },
   };
+}
+
+// Adds each starter-data batch exactly once (tracked by a version number),
+// so later batches can be added without bringing back things people deleted.
+export async function applySeeds(store, seeds) {
+  const current = await store.getSeedVersion();
+  for (const [i, batch] of seeds.entries()) {
+    if (i + 1 <= current) continue;
+    let n = 0;
+    for (const [col, rows] of Object.entries(batch))
+      for (const { id, ...doc } of rows) await store.set(col, id, { ...doc, createdAt: Date.now() + n++ });
+    await store.setSeedVersion(i + 1);
+  }
 }
 
 export async function createStore() {

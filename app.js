@@ -1,6 +1,6 @@
-import { createStore } from "./store.js";
+import { createStore, applySeeds } from "./store.js";
 import { DAYS, DAY_LABELS, MEAL_SLOTS, SHOPPING_CATEGORIES } from "./firebase-config.js";
-import { SEED } from "./seed.js";
+import { SEEDS } from "./seed.js";
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const esc = (s = "") =>
@@ -55,10 +55,10 @@ const AISLES = [
 const guessAisle = (name) => (AISLES.find(([, re]) => re.test(name)) || ["Other"])[0];
 
 // ---------- state ----------
-const state = { meals: [], extras: [], checked: [], messages: [] };
+const state = { meals: [], extras: [], checked: [], messages: [], chefs: [], slots: [] };
 const store = await createStore();
 if (store.mode === "local") $("#mode-banner").hidden = false;
-await store.seedIfEmpty(SEED);
+await applySeeds(store, SEEDS);
 
 
 function render() {
@@ -79,6 +79,32 @@ function showTab(name) {
 }
 showTab(localStorage.getItem("xmas:tab") || "days");
 
+// ---------- chefs ----------
+const slotId = (day, slot) => `${day}_${slot}`;
+const chefOf = (day, slot) => state.slots.find((s) => s.id === slotId(day, slot))?.chef || "";
+const chefNames = () => [...new Set(state.chefs.map((c) => c.name))].sort((a, b) => a.localeCompare(b));
+
+async function addChef() {
+  const name = (prompt("New chef's name:") || "").trim();
+  if (!name) return null;
+  if (!chefNames().some((n) => n.toLowerCase() === name.toLowerCase())) {
+    await store.set("chefs", name.toLowerCase().replace(/[^a-z0-9]+/g, "-"), { name });
+  }
+  return chefNames().find((n) => n.toLowerCase() === name.toLowerCase()) || name;
+}
+
+function chefSelect(day, slot) {
+  const current = chefOf(day, slot);
+  const names = chefNames();
+  if (current && !names.includes(current)) names.push(current);
+  return `<label class="chef">👩‍🍳 Chef
+    <select data-chef="${day}|${esc(slot)}">
+      <option value="">—</option>
+      ${names.map((n) => `<option ${n === current ? "selected" : ""}>${esc(n)}</option>`).join("")}
+      <option value="__add">+ Add a chef…</option>
+    </select></label>`;
+}
+
 // ---------- days ----------
 function renderDays() {
   const el = $("#tab-days");
@@ -88,12 +114,13 @@ function renderDays() {
       return `<div class="slot">
         <div class="slot-head">
           <span class="slot-name">${esc(slot)}</span>
+          ${chefSelect(day, slot)}
           <button class="btn ghost small" data-add="${day}|${esc(slot)}">+ Add dish</button>
         </div>
         ${dishes.length ? dishes.map((d) => `
           <button class="dish" data-edit="${d.id}">
             <b>${esc(d.dish)}</b>
-            <span class="meta">${[d.cook && "👩‍🍳 " + esc(d.cook), (d.ingredients || []).length && `🛒 ${d.ingredients.length} item${d.ingredients.length > 1 ? "s" : ""}`, d.notes && esc(d.notes)].filter(Boolean).join(" · ")}</span>
+            <span class="meta">${[d.cook && d.cook !== chefOf(day, slot) && "🙋 " + esc(d.cook), (d.ingredients || []).length && `🛒 ${d.ingredients.length} item${d.ingredients.length > 1 ? "s" : ""}`, d.notes && esc(d.notes)].filter(Boolean).join(" · ")}</span>
           </button>`).join("") : `<div class="empty">Nothing planned yet</div>`}
       </div>`;
     }).join("");
@@ -103,6 +130,17 @@ function renderDays() {
   el.querySelectorAll("[data-add]").forEach((b) => {
     const [day, slot] = b.dataset.add.split("|");
     b.onclick = () => openDish({ day, slot });
+  });
+  el.querySelectorAll("[data-chef]").forEach((sel) => {
+    const [day, slot] = sel.dataset.chef.split("|");
+    sel.onchange = async () => {
+      let chef = sel.value;
+      if (chef === "__add") {
+        chef = await addChef();
+        if (chef === null) return renderDays();
+      }
+      await store.set("slots", slotId(day, slot), { chef });
+    };
   });
   el.querySelectorAll("[data-edit]").forEach((b) => {
     b.onclick = () => openDish(state.meals.find((m) => m.id === b.dataset.edit));
@@ -118,7 +156,8 @@ function openDish(meal) {
   editing = meal;
   $("#dish-dialog-title").textContent = `${meal.id ? "Edit" : "Add"} ${meal.slot.toLowerCase()} · ${shortDay(meal.day)}`;
   form.dish.value = meal.dish || "";
-  form.cook.value = meal.cook || "";
+  form.cook.value = meal.id ? meal.cook || chefOf(meal.day, meal.slot) : chefOf(meal.day, meal.slot);
+  $("#chef-list").innerHTML = chefNames().map((n) => `<option value="${esc(n)}">`).join("");
   form.notes.value = meal.notes || "";
   form.ingredients.value = (meal.ingredients || []).map((i) => (i.qty ? `${i.qty} ${i.name}` : i.name)).join("\n");
   $("#dish-delete").hidden = !meal.id;

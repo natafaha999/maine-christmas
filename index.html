@@ -58,7 +58,8 @@
     <form method="dialog" id="dish-form">
       <h3 id="dish-dialog-title">Add a dish</h3>
       <label>Dish<input name="dish" required placeholder="e.g. Lobster stew" /></label>
-      <label>Who's making / bringing it<input name="cook" placeholder="e.g. Aunt Sue" /></label>
+      <label>Who's making / bringing it <span class="muted small">(defaults to the meal's chef)</span><input name="cook" list="chef-list" placeholder="e.g. Aunt Sue" /></label>
+      <datalist id="chef-list"></datalist>
       <label>Ingredients to buy <span class="muted small">(one per line, e.g. "2 lb butter")</span>
         <textarea name="ingredients" rows="6" placeholder="3 lb lobster meat&#10;1 qt heavy cream&#10;oyster crackers"></textarea>
       </label>

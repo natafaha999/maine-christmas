@@ -1,6 +1,14 @@
-// Paste your Firebase web config here once the project exists (see README.md, step 2).
-// While this is null, the app runs in PREVIEW MODE: data is saved only in this browser.
-export const firebaseConfig = null;
+// Firebase web config (not a secret: it's meant to be in web pages; the Firestore rules protect the data).
+// Set this to null to run in PREVIEW MODE, where data is saved only in this browser.
+export const firebaseConfig = {
+  apiKey: "AIzaSyDRVcTgzRTgzZyWPdV95MSh6Wx25y1XFFI",
+  authDomain: "maine-christmas-food-planner.firebaseapp.com",
+  projectId: "maine-christmas-food-planner",
+  storageBucket: "maine-christmas-food-planner.firebasestorage.app",
+  messagingSenderId: "682155067787",
+  appId: "1:682155067787:web:67083e47cf768ad88cc78e",
+  measurementId: "G-PQ619XH1D1",
+};
 
 // The days we're planning for. Edit freely.
 export const DAYS = [

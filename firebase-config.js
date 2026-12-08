@@ -17,8 +17,9 @@ export const DAYS = [
 // Optional subtitle shown under a day's heading.
 export const DAY_LABELS = {
   "2026-12-20": "Everyone arrives · Seafood night 🦞",
+  "2026-12-23": "Pierogi & kielbasa night 🥟",
   "2026-12-24": "Christmas Eve",
-  "2026-12-25": "Christmas Day 🎄",
+  "2026-12-25": "Christmas Day 🎄 · Prime rib dinner",
   "2026-12-27": "Last day",
 };
 

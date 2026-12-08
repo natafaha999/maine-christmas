@@ -29,4 +29,21 @@ const BATCH_2 = {
   slots: [{ id: "2026-12-20_Dinner", chef: "Natasha" }],
 };
 
-export const SEEDS = [BATCH_1, BATCH_2];
+const BATCH_3 = {
+  chefs: [{ id: "kamo", name: "Kamo" }, { id: "aunt-lynn", name: "Aunt Lynn" }],
+  slots: [
+    { id: "2026-12-25_Dinner", chef: "Kamo" },
+    { id: "2026-12-23_Dinner", chef: "Aunt Lynn" },
+  ],
+  meals: [
+    { id: "dec25-prime-rib", day: "2026-12-25", slot: "Dinner", dish: "Prime rib roast", cook: "Kamo",
+      notes: "The big Christmas meal", ingredients: [{ qty: "", name: "prime rib roast" }] },
+    { id: "dec23-pierogi", day: "2026-12-23", slot: "Dinner", dish: "Pierogi & kielbasa", cook: "Aunt Lynn",
+      notes: "Night may move", ingredients: [
+        { qty: "", name: "pierogi" }, { qty: "", name: "kielbasa" },
+        { qty: "", name: "onions" }, { qty: "", name: "sour cream" },
+      ] },
+  ],
+};
+
+export const SEEDS = [BATCH_1, BATCH_2, BATCH_3];

@@ -95,8 +95,8 @@ const AISLES = [
   // specific phrases first, so "oyster crackers" isn't seafood and "peanut butter" isn't dairy
   ["Pantry", /cracker|cranberry sauce|peanut butter|broth|stock|bouillon|canned|chips/i],
   ["Produce", /vegetable|veggie|crudit|apple|banana|berr|lemon|lime|orange|potato|onion|garlic|carrot|celery|lettuce|salad|greens|spinach|kale|herb|parsley|thyme|rosemary|sage|basil|cilantro|tomato|bell pepper|jalape|squash|pumpkin|mushroom|avocado|fruit|grape|pear|cranberr|brussels|broccoli|green bean|asparagus|cucumber|ginger|scallion|leek|shallot|beet|parsnip|sweet potato|yam/i],
-  ["Meat & seafood", /lobster|clam|scallop|shrimp|haddock|cod|salmon|fish|oyster|mussel|crab|beef|steak|roast|\bham\b|turkey|chicken|pork|bacon|sausage|\blamb|prime rib|tenderloin|meat/i],
-  ["Frozen", /frozen|ice cream|\bice\b|\bpeas\b/i],
+  ["Meat & seafood", /kielbasa|lobster|clam|scallop|shrimp|haddock|cod|salmon|fish|oyster|mussel|crab|beef|steak|roast|\bham\b|turkey|chicken|pork|bacon|sausage|\blamb|prime rib|tenderloin|meat/i],
+  ["Frozen", /pierog|frozen|ice cream|\bice\b|\bpeas\b/i],
   ["Dairy & eggs", /milk|cream|butter|cheese|egg|yogurt|sour cream|half[- ]and[- ]half|creme|ricotta|mozzarella|parmesan|cheddar/i],
   ["Bakery", /bread|roll|bun|bagel|baguette|croissant|muffin|pie crust|tortilla/i],
   ["Drinks", /wine|beer|cider|juice|soda|seltzer|coffee|tea\b|eggnog|champagne|prosecco|bourbon|whiskey|vodka|gin|rum|water/i],

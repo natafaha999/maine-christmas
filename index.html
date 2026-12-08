@@ -83,15 +83,23 @@
           <h2>Shopping list</h2>
           <label class="check small"><input type="checkbox" id="hide-done" /> Hide items we've got</label>
         </div>
-        <p class="muted small">Built from the ingredients on every day's dishes, plus anything added below or from Messages.</p>
         <div class="chips" id="day-filter"></div>
+      </div>
+
+      <h2 class="shop-section">🍽️ For the meals <span class="pill" id="count-meals"></span></h2>
+      <p class="muted small shop-note">Ingredients from every day's dishes and the sweets.</p>
+      <div id="shopping-meals"></div>
+
+      <h2 class="shop-section">➕ Additional items <span class="pill" id="count-extra"></span></h2>
+      <p class="muted small shop-note">Snack supply, wine to buy, and anything added here or from Messages.</p>
+      <div class="card">
         <form id="add-extra" class="row wrap">
           <input name="item" placeholder="Add an item (e.g. 2 bags ice)" required />
           <select name="category"></select>
           <button class="btn">Add</button>
         </form>
       </div>
-      <div id="shopping-list"></div>
+      <div id="shopping-extra"></div>
     </section>
 
     <section id="tab-chat" class="tab" hidden>

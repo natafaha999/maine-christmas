@@ -747,16 +747,18 @@ function shoppingItems() {
         ? (meal.buy ? [{ qty: "", name: meal.dish, category: meal.supplyKind === "Drink" ? "Drinks" : undefined,
             label: [meal.cook && `${meal.cook} getting`, meal.where && `@ ${meal.where}`].filter(Boolean).join(" ") || "snack supply" }] : [])
         : meal.ingredients || [];
+    const section = meal.slot === "Wine" || meal.slot === "Snacks" ? "extra" : "meals";
     for (const ing of ings) {
-      const key = ing.name.toLowerCase().replace(/\s+/g, " ");
-      if (!byKey.has(key)) byKey.set(key, { key: "ing:" + key, name: ing.name, uses: [], category: ing.category || guessAisle(ing.name) });
+      const name = ing.name.toLowerCase().replace(/\s+/g, " ");
+      const key = (section === "meals" ? "ing:" : "add:") + name;
+      if (!byKey.has(key)) byKey.set(key, { key, section, name: ing.name, uses: [], category: ing.category || guessAisle(ing.name) });
       byKey.get(key).uses.push({ qty: ing.qty, dish: ing.label || meal.dish, day: meal.slot === "Snacks" ? "" : meal.day });
     }
   }
   const checked = new Set(state.checked.map((c) => c.key));
   const items = [...byKey.values()].map((i) => ({ ...i, done: checked.has(i.key) }));
   for (const x of state.extras) {
-    items.push({ key: "extra:" + x.id, extraId: x.id, name: x.name, category: x.category || guessAisle(x.name),
+    items.push({ key: "extra:" + x.id, section: "extra", extraId: x.id, name: x.name, category: x.category || guessAisle(x.name),
       uses: [{ qty: x.qty, dish: x.addedBy ? `added by ${x.addedBy}` : "" }], done: !!x.done });
   }
   return items;
@@ -779,29 +781,35 @@ function renderShopping() {
   const left = items.filter((i) => !i.done).length;
   $("#shop-count").textContent = left || "";
   const hideDone = $("#hide-done").checked;
-  const shown = items.filter((i) => !(hideDone && i.done));
 
-  const groups = SHOPPING_CATEGORIES.map((cat) => [cat, shown.filter((i) => i.category === cat)])
-    .filter(([, list]) => list.length);
+  const listHtml = (list, empty) => {
+    const groups = SHOPPING_CATEGORIES.map((cat) => [cat, list.filter((i) => i.category === cat)]).filter(([, l]) => l.length);
+    return groups.length ? groups.map(([cat, l]) => `
+      <div class="card group"><h3>${esc(cat)}</h3>
+        ${l.sort((a, b) => a.done - b.done || a.name.localeCompare(b.name)).map((i) => `
+          <label class="item ${i.done ? "done" : ""}">
+            <input type="checkbox" data-key="${esc(i.key)}" ${i.done ? "checked" : ""} />
+            <span class="what">
+              <span class="name">${esc(i.name)}${i.uses.some((u) => u.qty) ? ` — <b>${esc(i.uses.map((u) => u.qty).filter(Boolean).join(" + "))}</b>` : ""}</span>
+              <div class="for">${esc(i.uses.map((u) => u.day ? `${u.dish} (${shortDay(u.day)})` : u.dish).join(" · "))}</div>
+            </span>
+            ${i.extraId ? `<button class="x" title="Remove" data-remove="${i.extraId}">×</button>` : ""}
+          </label>`).join("")}
+      </div>`).join("") : `<div class="card empty">${empty}</div>`;
+  };
+  for (const [section, el, count, empty] of [
+    ["meals", "#shopping-meals", "#count-meals", "Nothing yet. Add ingredients to dishes on the Days tab."],
+    ["extra", "#shopping-extra", "#count-extra", "Nothing extra yet. Add items above, or from Messages."],
+  ]) {
+    const all = items.filter((i) => i.section === section);
+    $(count).textContent = all.filter((i) => !i.done).length || "";
+    $(el).innerHTML = listHtml(all.filter((i) => !(hideDone && i.done)), empty);
+  }
 
-  $("#shopping-list").innerHTML = groups.length ? groups.map(([cat, list]) => `
-    <div class="card group"><h3>${esc(cat)}</h3>
-      ${list.sort((a, b) => a.done - b.done || a.name.localeCompare(b.name)).map((i) => `
-        <label class="item ${i.done ? "done" : ""}">
-          <input type="checkbox" data-key="${esc(i.key)}" ${i.done ? "checked" : ""} />
-          <span class="what">
-            <span class="name">${esc(i.name)}${i.uses.some((u) => u.qty) ? ` — <b>${esc(i.uses.map((u) => u.qty).filter(Boolean).join(" + "))}</b>` : ""}</span>
-            <div class="for">${esc(i.uses.map((u) => u.day ? `${u.dish} (${shortDay(u.day)})` : u.dish).join(" · "))}</div>
-          </span>
-          ${i.extraId ? `<button class="x" title="Remove" data-remove="${i.extraId}">×</button>` : ""}
-        </label>`).join("")}
-    </div>`).join("")
-    : `<div class="card empty">Nothing on the list yet. Add ingredients to dishes on the Days tab, or add items above.</div>`;
-
-  $("#shopping-list").querySelectorAll("input[type=checkbox]").forEach((cb) => {
+  $("#tab-shopping").querySelectorAll("input[data-key]").forEach((cb) => {
     cb.onchange = () => toggleItem(cb.dataset.key, cb.checked);
   });
-  $("#shopping-list").querySelectorAll("[data-remove]").forEach((b) => {
+  $("#tab-shopping").querySelectorAll("[data-remove]").forEach((b) => {
     b.onclick = (e) => { e.preventDefault(); store.remove("extras", b.dataset.remove); };
   });
 }

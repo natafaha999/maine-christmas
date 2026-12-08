@@ -318,3 +318,7 @@ main { padding-bottom: 130px; }
 .on-hand { margin-top: 8px; font-size: .85rem; background: #eef5f1; border-radius: 8px; padding: 6px 10px; }
 .add-more { margin-top: 8px; display: inline-block; }
 .tabs button { font-size: .72rem; }
+
+/* shopping sections */
+.shop-section { margin: 22px 4px 2px; color: var(--green); display: flex; align-items: center; gap: 8px; }
+.shop-note { margin: 0 4px 10px; }

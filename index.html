@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Christmas in Maine — Food Plan</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="title">
+      <h1>Christmas in Maine</h1>
+      <p class="sub">Food plan · <span id="who"></span> <button class="link" id="change-name">change</button></p>
+    </div>
+    <div id="mode-banner" class="banner" hidden>Preview mode: changes are saved on this device only.</div>
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="days" aria-selected="true">📅 Days</button>
+      <button role="tab" data-tab="shopping" aria-selected="false">🛒 Shopping <span id="shop-count" class="pill"></span></button>
+      <button role="tab" data-tab="chat" aria-selected="false">💬 Messages</button>
+    </nav>
+  </header>
+
+  <main>
+    <section id="tab-days" class="tab"></section>
+
+    <section id="tab-shopping" class="tab" hidden>
+      <div class="card">
+        <div class="row between">
+          <h2>Shopping list</h2>
+          <label class="check small"><input type="checkbox" id="hide-done" /> Hide items we've got</label>
+        </div>
+        <p class="muted small">Built from the ingredients on every day's dishes, plus anything added below or from Messages.</p>
+        <div class="chips" id="day-filter"></div>
+        <form id="add-extra" class="row wrap">
+          <input name="item" placeholder="Add an item (e.g. 2 bags ice)" required />
+          <select name="category"></select>
+          <button class="btn">Add</button>
+        </form>
+      </div>
+      <div id="shopping-list"></div>
+    </section>
+
+    <section id="tab-chat" class="tab" hidden>
+      <div class="card chat">
+        <h2>Messages</h2>
+        <p class="muted small">Ideas, requests, "we're out of coffee"… Tap <b>🛒 Add to list</b> on a message to put it on the shopping list.</p>
+        <div id="messages" class="messages"></div>
+        <form id="send" class="row">
+          <input name="text" placeholder="Type a message…" autocomplete="off" required />
+          <button class="btn">Send</button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="dish-dialog">
+    <form method="dialog" id="dish-form">
+      <h3 id="dish-dialog-title">Add a dish</h3>
+      <label>Dish<input name="dish" required placeholder="e.g. Lobster stew" /></label>
+      <label>Who's making / bringing it<input name="cook" placeholder="e.g. Aunt Sue" /></label>
+      <label>Ingredients to buy <span class="muted small">(one per line, e.g. "2 lb butter")</span>
+        <textarea name="ingredients" rows="6" placeholder="3 lb lobster meat&#10;1 qt heavy cream&#10;oyster crackers"></textarea>
+      </label>
+      <label>Notes<input name="notes" placeholder="e.g. gluten-free, recipe link…" /></label>
+      <div class="row between">
+        <button type="button" class="btn danger" id="dish-delete" hidden>Delete</button>
+        <span class="row">
+          <button type="button" class="btn ghost" id="dish-cancel">Cancel</button>
+          <button class="btn" value="save">Save</button>
+        </span>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

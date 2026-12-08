@@ -1,0 +1,280 @@
+import { createStore } from "./store.js";
+import { DAYS, MEAL_SLOTS, SHOPPING_CATEGORIES } from "./firebase-config.js";
+
+const $ = (sel, el = document) => el.querySelector(sel);
+const esc = (s = "") =>
+  String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+// ---------- who am I ----------
+function askName(force = false) {
+  let name = localStorage.getItem("xmas:name");
+  while (force || !name) {
+    name = (prompt("What's your name? (so everyone knows who added what)", name || "") || "").trim();
+    force = false;
+  }
+  localStorage.setItem("xmas:name", name);
+  $("#who").textContent = name;
+  return name;
+}
+let me = askName();
+$("#change-name").onclick = () => { me = askName(true); renderChat(); };
+
+// ---------- dates ----------
+const fmtDay = (iso) =>
+  new Date(iso + "T12:00:00").toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
+const shortDay = (iso) =>
+  new Date(iso + "T12:00:00").toLocaleDateString(undefined, { weekday: "short", day: "numeric" });
+const todayIso = new Date().toLocaleDateString("en-CA");
+
+// ---------- ingredients ----------
+const UNITS = "lbs?|pounds?|oz|ounces?|cups?|c|tbsp|tsp|tablespoons?|teaspoons?|dozen|doz|bunch(?:es)?|cans?|pkgs?|packages?|bags?|jars?|bottles?|sticks?|g|kg|qts?|quarts?|pts?|pints?|gal|gallons?|box(?:es)?|heads?|cloves?|loaf|loaves|blocks?|cartons?|slices?";
+const QTY_RE = new RegExp(`^((?:[\\d./½¼¾⅓⅔-]+\\s*)+(?:(?:${UNITS})\\.?\\s+(?:of\\s+)?)?)(.+)$`, "i");
+
+export function parseIngredient(line) {
+  const t = line.trim().replace(/^[-*•]\s*/, "");
+  if (!t) return null;
+  const m = t.match(QTY_RE);
+  const qty = m ? m[1].trim() : "";
+  const name = (m ? m[2] : t).trim();
+  return { qty, name, key: name.toLowerCase().replace(/\s+/g, " ") };
+}
+
+const AISLES = [
+  // specific phrases first, so "oyster crackers" isn't seafood and "peanut butter" isn't dairy
+  ["Pantry", /cracker|cranberry sauce|peanut butter|broth|stock|bouillon|canned|chips/i],
+  ["Produce", /apple|banana|berr|lemon|lime|orange|potato|onion|garlic|carrot|celery|lettuce|salad|greens|spinach|kale|herb|parsley|thyme|rosemary|sage|basil|cilantro|tomato|bell pepper|jalape|squash|pumpkin|mushroom|avocado|fruit|grape|pear|cranberr|brussels|broccoli|green bean|asparagus|cucumber|ginger|scallion|leek|shallot|beet|parsnip|sweet potato|yam/i],
+  ["Meat & seafood", /lobster|clam|scallop|shrimp|haddock|cod|salmon|fish|oyster|mussel|crab|beef|steak|roast|\bham\b|turkey|chicken|pork|bacon|sausage|\blamb|prime rib|tenderloin|meat/i],
+  ["Frozen", /frozen|ice cream|\bice\b|\bpeas\b/i],
+  ["Dairy & eggs", /milk|cream|butter|cheese|egg|yogurt|sour cream|half[- ]and[- ]half|creme|ricotta|mozzarella|parmesan|cheddar/i],
+  ["Bakery", /bread|roll|bun|bagel|baguette|croissant|muffin|pie crust|tortilla/i],
+  ["Drinks", /wine|beer|cider|juice|soda|seltzer|coffee|tea\b|eggnog|champagne|prosecco|bourbon|whiskey|vodka|gin|rum|water/i],
+  ["Household", /foil|paper towel|napkin|plate|cup(s)? \(|trash bag|dish soap|sponge|plastic wrap|parchment|zip|candle|charcoal|propane/i],
+  ["Pantry", /flour|sugar|salt|pepper|spice|oil|vinegar|rice|pasta|noodle|bean|broth|stock|sauce|syrup|honey|vanilla|baking|chocolate|chip|cracker|nut|pecan|walnut|almond|oat|cereal|jam|jelly|mustard|mayo|ketchup|can|stuffing|cornstarch|cinnamon|nutmeg|yeast|molasses|cranberry sauce/i],
+];
+const guessAisle = (name) => (AISLES.find(([, re]) => re.test(name)) || ["Other"])[0];
+
+// ---------- state ----------
+const state = { meals: [], extras: [], checked: [], messages: [] };
+const store = await createStore();
+if (store.mode === "local") $("#mode-banner").hidden = false;
+
+
+function render() {
+  renderDays();
+  renderShopping();
+  renderChat();
+}
+
+// ---------- tabs ----------
+document.querySelectorAll(".tabs button").forEach((b) => {
+  b.onclick = () => showTab(b.dataset.tab);
+});
+function showTab(name) {
+  document.querySelectorAll(".tabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === name));
+  document.querySelectorAll(".tab").forEach((s) => (s.hidden = s.id !== `tab-${name}`));
+  if (name === "chat") scrollChat();
+  localStorage.setItem("xmas:tab", name);
+}
+showTab(localStorage.getItem("xmas:tab") || "days");
+
+// ---------- days ----------
+function renderDays() {
+  const el = $("#tab-days");
+  el.innerHTML = DAYS.map((day) => {
+    const slots = MEAL_SLOTS.map((slot) => {
+      const dishes = state.meals.filter((m) => m.day === day && m.slot === slot);
+      return `<div class="slot">
+        <div class="slot-head">
+          <span class="slot-name">${esc(slot)}</span>
+          <button class="btn ghost small" data-add="${day}|${esc(slot)}">+ Add dish</button>
+        </div>
+        ${dishes.length ? dishes.map((d) => `
+          <button class="dish" data-edit="${d.id}">
+            <b>${esc(d.dish)}</b>
+            <span class="meta">${[d.cook && "👩‍🍳 " + esc(d.cook), (d.ingredients || []).length && `🛒 ${d.ingredients.length} item${d.ingredients.length > 1 ? "s" : ""}`, d.notes && esc(d.notes)].filter(Boolean).join(" · ")}</span>
+          </button>`).join("") : `<div class="empty">Nothing planned yet</div>`}
+      </div>`;
+    }).join("");
+    return `<div class="card day ${day === todayIso ? "today" : ""}" id="day-${day}"><h2>${fmtDay(day)}</h2>${slots}</div>`;
+  }).join("");
+
+  el.querySelectorAll("[data-add]").forEach((b) => {
+    const [day, slot] = b.dataset.add.split("|");
+    b.onclick = () => openDish({ day, slot });
+  });
+  el.querySelectorAll("[data-edit]").forEach((b) => {
+    b.onclick = () => openDish(state.meals.find((m) => m.id === b.dataset.edit));
+  });
+}
+
+// ---------- dish dialog ----------
+const dlg = $("#dish-dialog");
+const form = $("#dish-form");
+let editing = null;
+
+function openDish(meal) {
+  editing = meal;
+  $("#dish-dialog-title").textContent = `${meal.id ? "Edit" : "Add"} ${meal.slot.toLowerCase()} · ${shortDay(meal.day)}`;
+  form.dish.value = meal.dish || "";
+  form.cook.value = meal.cook || "";
+  form.notes.value = meal.notes || "";
+  form.ingredients.value = (meal.ingredients || []).map((i) => (i.qty ? `${i.qty} ${i.name}` : i.name)).join("\n");
+  $("#dish-delete").hidden = !meal.id;
+  dlg.showModal();
+}
+$("#dish-cancel").onclick = () => dlg.close();
+$("#dish-delete").onclick = async () => {
+  if (confirm(`Delete "${editing.dish}"?`)) {
+    await store.remove("meals", editing.id);
+    dlg.close();
+  }
+};
+form.onsubmit = async (e) => {
+  e.preventDefault();
+  const data = {
+    day: editing.day,
+    slot: editing.slot,
+    dish: form.dish.value.trim(),
+    cook: form.cook.value.trim(),
+    notes: form.notes.value.trim(),
+    ingredients: form.ingredients.value.split("\n").map(parseIngredient).filter(Boolean)
+      .map(({ qty, name }) => ({ qty, name })),
+  };
+  if (editing.id) await store.update("meals", editing.id, data);
+  else await store.add("meals", { ...data, addedBy: me });
+  dlg.close();
+};
+
+// ---------- shopping ----------
+const dayFilter = new Set(); // empty = all days
+$("#add-extra").category.innerHTML =
+  `<option value="">Aisle (auto)</option>` + SHOPPING_CATEGORIES.map((c) => `<option>${c}</option>`).join("");
+
+$("#add-extra").onsubmit = async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  await addExtra(f.item.value, f.category.value);
+  f.reset();
+};
+async function addExtra(text, category = "") {
+  const p = parseIngredient(text);
+  if (!p) return;
+  await store.add("extras", { qty: p.qty, name: p.name, category: category || guessAisle(p.name), addedBy: me, done: false });
+}
+
+$("#hide-done").checked = localStorage.getItem("xmas:hideDone") === "1";
+$("#hide-done").onchange = (e) => { localStorage.setItem("xmas:hideDone", e.target.checked ? "1" : "0"); renderShopping(); };
+
+function shoppingItems() {
+  const byKey = new Map();
+  for (const meal of state.meals) {
+    if (dayFilter.size && !dayFilter.has(meal.day)) continue;
+    for (const ing of meal.ingredients || []) {
+      const key = ing.name.toLowerCase().replace(/\s+/g, " ");
+      if (!byKey.has(key)) byKey.set(key, { key: "ing:" + key, name: ing.name, uses: [], category: guessAisle(ing.name) });
+      byKey.get(key).uses.push({ qty: ing.qty, dish: meal.dish, day: meal.day });
+    }
+  }
+  const checked = new Set(state.checked.map((c) => c.key));
+  const items = [...byKey.values()].map((i) => ({ ...i, done: checked.has(i.key) }));
+  for (const x of state.extras) {
+    items.push({ key: "extra:" + x.id, extraId: x.id, name: x.name, category: x.category || guessAisle(x.name),
+      uses: [{ qty: x.qty, dish: x.addedBy ? `added by ${x.addedBy}` : "extra" }], done: !!x.done });
+  }
+  return items;
+}
+
+function renderShopping() {
+  $("#day-filter").innerHTML =
+    `<button class="chip" data-day="" aria-pressed="${dayFilter.size === 0}">All days</button>` +
+    DAYS.map((d) => `<button class="chip" data-day="${d}" aria-pressed="${dayFilter.has(d)}">${shortDay(d)}</button>`).join("");
+  $("#day-filter").querySelectorAll(".chip").forEach((c) => {
+    c.onclick = () => {
+      const d = c.dataset.day;
+      if (!d) dayFilter.clear();
+      else dayFilter.has(d) ? dayFilter.delete(d) : dayFilter.add(d);
+      renderShopping();
+    };
+  });
+
+  const items = shoppingItems();
+  const left = items.filter((i) => !i.done).length;
+  $("#shop-count").textContent = left || "";
+  const hideDone = $("#hide-done").checked;
+  const shown = items.filter((i) => !(hideDone && i.done));
+
+  const groups = SHOPPING_CATEGORIES.map((cat) => [cat, shown.filter((i) => i.category === cat)])
+    .filter(([, list]) => list.length);
+
+  $("#shopping-list").innerHTML = groups.length ? groups.map(([cat, list]) => `
+    <div class="card group"><h3>${esc(cat)}</h3>
+      ${list.sort((a, b) => a.done - b.done || a.name.localeCompare(b.name)).map((i) => `
+        <label class="item ${i.done ? "done" : ""}">
+          <input type="checkbox" data-key="${esc(i.key)}" ${i.done ? "checked" : ""} />
+          <span class="what">
+            <span class="name">${esc(i.name)}${i.uses.some((u) => u.qty) ? ` — <b>${esc(i.uses.map((u) => u.qty).filter(Boolean).join(" + "))}</b>` : ""}</span>
+            <div class="for">${esc(i.uses.map((u) => u.day ? `${u.dish} (${shortDay(u.day)})` : u.dish).join(" · "))}</div>
+          </span>
+          ${i.extraId ? `<button class="x" title="Remove" data-remove="${i.extraId}">×</button>` : ""}
+        </label>`).join("")}
+    </div>`).join("")
+    : `<div class="card empty">Nothing on the list yet. Add ingredients to dishes on the Days tab, or add items above.</div>`;
+
+  $("#shopping-list").querySelectorAll("input[type=checkbox]").forEach((cb) => {
+    cb.onchange = () => toggleItem(cb.dataset.key, cb.checked);
+  });
+  $("#shopping-list").querySelectorAll("[data-remove]").forEach((b) => {
+    b.onclick = (e) => { e.preventDefault(); store.remove("extras", b.dataset.remove); };
+  });
+}
+
+async function toggleItem(key, done) {
+  if (key.startsWith("extra:")) return store.update("extras", key.slice(6), { done });
+  const existing = state.checked.filter((c) => c.key === key);
+  if (done && !existing.length) await store.add("checked", { key, by: me });
+  if (!done) for (const c of existing) await store.remove("checked", c.id);
+}
+
+// ---------- chat ----------
+let lastMsgCount = 0;
+function renderChat() {
+  const el = $("#messages");
+  el.innerHTML = state.messages.length ? state.messages.map((m) => `
+    <div class="msg ${m.name === me ? "mine" : ""}">
+      <div class="from">${esc(m.name)} · ${new Date(m.createdAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</div>
+      <div class="text">${esc(m.text)}</div>
+      <div class="actions">
+        <button data-tolist="${m.id}">🛒 Add to list</button>
+        ${m.name === me ? `<button data-delmsg="${m.id}">Delete</button>` : ""}
+      </div>
+    </div>`).join("")
+    : `<div class="empty">No messages yet. Say hi! 👋</div>`;
+
+  el.querySelectorAll("[data-tolist]").forEach((b) => {
+    b.onclick = async () => {
+      const m = state.messages.find((x) => x.id === b.dataset.tolist);
+      const text = prompt("Add to the shopping list (separate several items with commas):", m.text);
+      if (!text) return;
+      for (const part of text.split(/,|\n/)) await addExtra(part);
+      b.textContent = "✓ Added";
+    };
+  });
+  el.querySelectorAll("[data-delmsg]").forEach((b) => {
+    b.onclick = () => confirm("Delete this message?") && store.remove("messages", b.dataset.delmsg);
+  });
+  if (state.messages.length !== lastMsgCount) { lastMsgCount = state.messages.length; scrollChat(); }
+}
+function scrollChat() { const el = $("#messages"); el.scrollTop = el.scrollHeight; }
+
+$("#send").onsubmit = async (e) => {
+  e.preventDefault();
+  const text = e.target.text.value.trim();
+  if (!text) return;
+  e.target.reset();
+  await store.add("messages", { name: me, text });
+};
+
+// ---------- start listening (last, once everything above is set up) ----------
+for (const col of Object.keys(state)) {
+  store.subscribe(col, (rows) => { state[col] = rows; render(); });
+}

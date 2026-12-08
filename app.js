@@ -119,17 +119,31 @@ function render() {
   renderChat();
 }
 
-// ---------- tabs ----------
+// ---------- tabs & screens (the address bar remembers where you are, so Back works) ----------
+const TABS = ["days", "sweets", "wine", "shopping", "chat"];
+let currentDay = null;
 document.querySelectorAll(".tabs button").forEach((b) => {
-  b.onclick = () => showTab(b.dataset.tab);
+  b.onclick = () => (location.hash = b.dataset.tab);
 });
-function showTab(name) {
-  document.querySelectorAll(".tabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === name));
-  document.querySelectorAll(".tab").forEach((s) => (s.hidden = s.id !== `tab-${name}`));
-  if (name === "chat") scrollChat();
-  localStorage.setItem("xmas:tab", name);
+function route() {
+  const [name, arg] = (location.hash.slice(1) || localStorage.getItem("xmas:tab") || "days").split("/");
+  if (name === "day" && DAYS.includes(arg)) {
+    currentDay = arg;
+    showScreen("day");
+  } else {
+    showScreen(TABS.includes(name) ? name : "days");
+  }
 }
-showTab(localStorage.getItem("xmas:tab") || "days");
+function showScreen(name) {
+  const tab = name === "day" ? "days" : name;
+  document.querySelectorAll(".tabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === tab));
+  document.querySelectorAll(".tab").forEach((s) => (s.hidden = s.id !== `tab-${name}`));
+  if (name === "day") renderDayScreen();
+  if (name === "chat") scrollChat();
+  if (name !== "day") localStorage.setItem("xmas:tab", name);
+  window.scrollTo(0, 0);
+}
+window.addEventListener("hashchange", route);
 
 // ---------- photos ----------
 let photoIdx = 0;
@@ -195,9 +209,9 @@ function showPhoto(i) {
 }
 
 // Shrink a photo so it fits comfortably in the database (each entry must stay under 1 MB).
-async function shrink(file) {
+async function shrink(file, limit = 1400) {
   const img = await createImageBitmap(file);
-  for (const [max, q] of [[1400, 0.75], [1100, 0.7], [900, 0.65], [700, 0.6]]) {
+  for (const [max, q] of [[1400, 0.75], [1100, 0.7], [900, 0.65], [700, 0.6], [500, 0.6]].filter(([m]) => m <= limit)) {
     const s = Math.min(1, max / Math.max(img.width, img.height));
     const c = document.createElement("canvas");
     c.width = Math.round(img.width * s);
@@ -309,67 +323,309 @@ function chefSelect(day, slot) {
 }
 
 // ---------- days ----------
-function renderDays() {
-  const el = $("#tab-days");
-  el.innerHTML = DAYS.map((day) => {
-    const slots = (DAY_SLOTS[day] || MEAL_SLOTS).map((slot) => {
-      const dishes = state.meals.filter((m) => m.day === day && m.slot === slot);
-      return `<div class="slot">
-        <div class="slot-head">
-          <span class="slot-name">${esc(slot)}</span>
-          ${chefSelect(day, slot)}
-          <button class="btn ghost small" data-add="${day}|${esc(slot)}">+ Add dish</button>
-        </div>
-        ${dishes.length ? dishes.map((d) => `
-          <button class="dish" data-edit="${d.id}">
-            <b>${esc(d.dish)}</b>
-            <span class="meta">${[d.cook && d.cook !== chefOf(day, slot) && "🙋 " + esc(d.cook), (d.ingredients || []).length && `🛒 ${d.ingredients.length} item${d.ingredients.length > 1 ? "s" : ""}`, d.notes && esc(d.notes)].filter(Boolean).join(" · ")}</span>
-          </button>`).join("") : `<div class="empty">Nothing planned yet</div>`}
-      </div>`;
-    }).join("");
-    const n = state.photos.length;
-    const photo = n ? `has-photo ph-${(DAYS.indexOf(day) + 1) % n}` : "";
-    return `<div class="card day ${day === todayIso ? "today" : ""}" id="day-${day}">
-      <div class="day-head ${photo}"><h2>${fmtDay(day)}</h2>${DAY_LABELS[day] ? `<div class="day-label">${esc(DAY_LABELS[day])}</div>` : ""}${headcount(day)}</div>
-      ${slots}</div>`;
-  }).join("");
+const SPECIAL = { Sweets: { icon: "🍪", noun: "treat" }, Wine: { icon: "🍷", noun: "wine" } };
+const isSpecial = (slot) => slot in SPECIAL;
+const itemsFor = (slot, day) => state.meals.filter((m) => m.slot === slot && (day === undefined || m.day === day));
+const plur = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
+function dishMeta(d, chef = "") {
+  const ings = (d.ingredients || []).length;
+  return [
+    d.slot === "Wine" && [d.vintage, d.wineType, d.bottles && plur(+d.bottles, "bottle"), d.value && `≈ $${d.value} ea`].filter(Boolean).join(" · "),
+    d.cook && d.cook !== chef && "🙋 " + esc(d.cook),
+    d.slot === "Wine" && d.buy && "🛒 to buy",
+    d.slot !== "Wine" && ings && `🛒 ${plur(ings, "item")}`,
+    d.notes && esc(d.notes),
+  ].filter(Boolean).join(" · ");
+}
+const dishButton = (d, chef) =>
+  `<button class="dish ${d.slot === "Wine" ? "wine-" + (d.wineType || "Other").toLowerCase().replace(/é/g, "e") : ""}" data-edit="${d.id}">
+    ${d.label ? `<img class="label-thumb" src="${d.label}" alt="" />` : ""}<b>${esc(d.dish)}</b><span class="meta">${dishMeta(d, chef)}</span></button>`;
+
+// ---------- wine pairing ideas (matched from dish names) ----------
+const PAIRINGS = [
+  [/oyster|clam|mussel/i, "Champagne, Muscadet or Chablis", ["Sparkling", "White"]],
+  [/sashimi|sushi|crudo|tuna|\braw\b/i, "Dry Riesling, Grüner Veltliner or Champagne", ["White", "Sparkling"]],
+  [/lobster|crab|scallop|shrimp/i, "White Burgundy or a richer Chardonnay", ["White"]],
+  [/prime rib|rib roast|steak|beef|tenderloin|brisket/i, "Cabernet Sauvignon, Bordeaux or Barolo", ["Red"]],
+  [/lamb/i, "Rioja or Syrah", ["Red"]],
+  [/pierog|kielbasa|sausage|bratwurst/i, "Off-dry Riesling or Grüner Veltliner (or a cold lager)", ["White"]],
+  [/\bham\b/i, "Pinot Noir or off-dry Riesling", ["Red", "White"]],
+  [/turkey|chicken|duck/i, "Pinot Noir, Beaujolais or Chardonnay", ["Red", "White"]],
+  [/salmon|cod|haddock|halibut|fish/i, "Pinot Noir, Sancerre or rosé", ["Red", "White", "Rosé"]],
+  [/chowder|stew|bisque/i, "Chardonnay", ["White"]],
+  [/pasta|lasagna|pizza|tomato/i, "Chianti or Barbera", ["Red"]],
+  [/cheese|charcuterie/i, "Champagne, or Port with the blue cheese", ["Sparkling", "Dessert"]],
+  [/veggie|crudit|salad/i, "Sauvignon Blanc", ["White"]],
+  [/pancake|waffle|brunch|\beggs?\b|omelet|quiche/i, "Mimosas (sparkling wine + OJ)", ["Sparkling"]],
+  [/\bpies?\b|cake|cookie|chocolate|dessert|\btarts?\b|fudge|brownie|candy/i, "Port, Sauternes or Moscato d'Asti", ["Dessert", "Sparkling"]],
+];
+function pairingsFor(dishes) {
+  const out = [];
+  for (const [re, text, types] of PAIRINGS) {
+    const hits = dishes.filter((d) => re.test(d.dish));
+    if (hits.length && !out.some((o) => o.text === text)) out.push({ text, types, dishes: hits.map((d) => d.dish) });
+  }
+  return out;
+}
+function fromCellar(types) {
+  return itemsFor("Wine").filter((w) => !w.buy && types.includes(w.wineType || "Other")).map((w) => w.dish);
+}
+function pairingHtml(dishes) {
+  const ps = pairingsFor(dishes);
+  if (!ps.length) return "";
+  return `<div class="pairing">🍷 <b>Pairs with</b><ul>${ps.map((p) => {
+    const have = fromCellar(p.types);
+    return `<li><span class="muted">${esc(p.dishes.join(", "))}:</span> ${esc(p.text)}${have.length ? ` <span class="have">· in the cellar: ${esc(have.slice(0, 3).join(", "))}</span>` : ""}</li>`;
+  }).join("")}</ul></div>`;
+}
+
+function dayHead(day, big = false) {
+  const n = state.photos.length;
+  const photo = n ? `has-photo ph-${(DAYS.indexOf(day) + 1) % n}` : "";
+  return `<div class="day-head ${photo} ${big ? "big" : ""}"><h2>${fmtDay(day)}</h2>${DAY_LABELS[day] ? `<div class="day-label">${esc(DAY_LABELS[day])}</div>` : ""}${headcount(day)}</div>`;
+}
+
+// Courses per meal. Meals not listed (Snacks & drinks) are one simple list.
+const COURSES = { Dinner: ["Appetizer", "Main", "Side"], Lunch: ["Main", "Side"], Breakfast: ["Main", "Side"] };
+const COURSE_TITLE = { Appetizer: "Appetizers", Main: "Mains", Side: "Sides" };
+// Dishes saved before courses existed: make a sensible guess from the notes.
+function courseOf(d) {
+  const list = COURSES[d.slot];
+  if (!list) return "";
+  if (list.includes(d.course)) return d.course;
+  if (/\bto start\b|appetizer|starter/i.test(d.notes || "") && list.includes("Appetizer")) return "Appetizer";
+  if (/\bside\b/i.test(d.notes || "")) return "Side";
+  return "Main";
+}
+
+function slotHtml(day, slot) {
+  const dishes = state.meals.filter((m) => m.day === day && m.slot === slot);
+  const chef = chefOf(day, slot);
+  const courses = COURSES[slot];
+  const body = courses
+    ? `<div class="courses">${courses.map((c) => {
+        const list = dishes.filter((d) => courseOf(d) === c);
+        return `<div class="course">
+          <div class="course-head"><span>${COURSE_TITLE[c]}</span>
+            <button class="link small" data-add="${day}|${esc(slot)}|${c}">+ Add</button></div>
+          ${list.map((d) => dishButton(d, chef)).join("") || `<div class="empty">—</div>`}
+        </div>`;
+      }).join("")}</div>`
+    : (dishes.map((d) => dishButton(d, chef)).join("") || `<div class="empty">Nothing planned yet</div>`);
+  return `<div class="slot">
+    <div class="slot-head">
+      <span class="slot-name">${esc(slot)}</span>
+      ${chefSelect(day, slot)}
+      ${courses ? "" : `<button class="btn ghost small" data-add="${day}|${esc(slot)}">+ Add</button>`}
+    </div>
+    ${body}
+    ${pairingHtml(dishes)}
+  </div>`;
+}
+
+// The Days tab: one tappable card per day with a short summary.
+function renderDays() {
+  $("#days-list").innerHTML = DAYS.map((day) => {
+    const lines = (DAY_SLOTS[day] || MEAL_SLOTS).map((slot) => {
+      const dishes = state.meals.filter((m) => m.day === day && m.slot === slot);
+      const chef = chefOf(day, slot);
+      if (!dishes.length && !chef) return "";
+      return `<div class="sum-line"><span class="sum-slot">${esc(slot)}</span>
+        <span>${chef ? `<span class="sum-chef">👩‍🍳 ${esc(chef)}</span>` : ""}${esc(dishes.map((d) => d.dish).join(", "))}</span></div>`;
+    }).join("");
+    const extras = Object.keys(SPECIAL).map((slot) => {
+      const list = itemsFor(slot, day);
+      return list.length ? `<div class="sum-line"><span class="sum-slot">${SPECIAL[slot].icon}</span><span>${esc(list.map((d) => d.dish).join(", "))}</span></div>` : "";
+    }).join("");
+    return `<a class="card day day-card ${day === todayIso ? "today" : ""}" href="#day/${day}" id="day-${day}">
+      ${dayHead(day)}
+      <div class="day-summary">${lines + extras || `<div class="empty">Nothing planned yet · tap to plan</div>`}</div>
+      <span class="chev" aria-hidden="true">›</span>
+    </a>`;
+  }).join("");
+  if (!$("#tab-day").hidden) renderDayScreen();
+  renderSpecial("Sweets");
+  renderSpecial("Wine");
+}
+
+// One day's own screen.
+function renderDayScreen() {
+  const day = currentDay;
+  if (!day) return;
+  const i = DAYS.indexOf(day);
+  const el = $("#tab-day");
+  const special = (slot) => {
+    const list = itemsFor(slot, day);
+    return `<div class="slot">
+      <div class="slot-head"><span class="slot-name">${SPECIAL[slot].icon} ${slot}</span>
+        <button class="btn ghost small" data-new="${slot}" data-day="${day}">+ Add ${SPECIAL[slot].noun}</button></div>
+      ${list.length ? list.map((d) => dishButton(d)).join("") : `<div class="empty">None yet</div>`}
+    </div>`;
+  };
+  el.innerHTML = `
+    <div class="day-nav">
+      <a href="#days" class="btn ghost small">‹ All days</a>
+      <span class="row">
+        ${i > 0 ? `<a href="#day/${DAYS[i - 1]}" class="btn ghost small" aria-label="Previous day">← ${shortDay(DAYS[i - 1])}</a>` : ""}
+        ${i < DAYS.length - 1 ? `<a href="#day/${DAYS[i + 1]}" class="btn ghost small" aria-label="Next day">${shortDay(DAYS[i + 1])} →</a>` : ""}
+      </span>
+    </div>
+    <div class="card day">
+      ${dayHead(day, true)}
+      ${(DAY_SLOTS[day] || MEAL_SLOTS).map((slot) => slotHtml(day, slot)).join("")}
+      ${special("Sweets")}
+      ${special("Wine")}
+      <div class="slot"><button class="btn ghost" id="shop-this-day">🛒 Shopping list for ${shortDay(day)}</button></div>
+    </div>`;
+  bindDishButtons(el);
   el.querySelectorAll("[data-add]").forEach((b) => {
-    const [day, slot] = b.dataset.add.split("|");
-    b.onclick = () => openDish({ day, slot });
+    const [d, slot, course] = b.dataset.add.split("|");
+    b.onclick = () => openDish({ day: d, slot, course });
   });
   el.querySelectorAll("[data-chef]").forEach((sel) => {
-    const [day, slot] = sel.dataset.chef.split("|");
+    const [d, slot] = sel.dataset.chef.split("|");
     sel.onchange = async () => {
       let chef = sel.value;
       if (chef === "__add") {
         chef = await addChef();
-        if (chef === null) return renderDays();
+        if (chef === null) return renderDayScreen();
       }
-      await store.set("slots", slotId(day, slot), { chef });
+      await store.set("slots", slotId(d, slot), { chef });
     };
   });
+  $("#shop-this-day").onclick = () => {
+    dayFilter.clear();
+    dayFilter.add(day);
+    location.hash = "shopping";
+    renderShopping();
+  };
+}
+
+function bindDishButtons(el) {
   el.querySelectorAll("[data-edit]").forEach((b) => {
     b.onclick = () => openDish(state.meals.find((m) => m.id === b.dataset.edit));
   });
+  el.querySelectorAll("[data-new]").forEach((b) => {
+    b.onclick = () => openDish({ slot: b.dataset.new, day: b.dataset.day || "" });
+  });
 }
 
-// ---------- dish dialog ----------
+// ---------- sweets & wine tabs ----------
+function renderSpecial(slot) {
+  const list = itemsFor(slot);
+  const groups = [["", "Any time"], ...DAYS.map((d) => [d, fmtDay(d)])]
+    .map(([d, label]) => [label, list.filter((m) => (m.day || "") === d)])
+    .filter(([, l]) => l.length);
+  const el = $(slot === "Sweets" ? "#sweets-list" : "#wine-list");
+  el.innerHTML = groups.length
+    ? groups.map(([label, l]) => `<div class="card"><h3 class="group-title">${esc(label)}</h3>${l.map((d) => dishButton(d)).join("")}</div>`).join("")
+    : `<div class="card empty">Nothing yet. Tap <b>+ Add</b> to start the list.</div>`;
+  if (slot === "Wine") {
+    const ideas = DAYS.flatMap((d) => [...(DAY_SLOTS[d] || MEAL_SLOTS), "Sweets"].map((s) => {
+      const dishes = state.meals.filter((m) => m.slot === s && (m.day === d || (s === "Sweets" && false)));
+      const html = pairingHtml(dishes);
+      return html ? `<div class="idea"><div class="idea-when">${shortDay(d)} · ${esc(s)}</div>${html}</div>` : "";
+    })).join("");
+    $("#pairings").innerHTML = ideas
+      ? `<details class="card pairings" ${localStorage.getItem("xmas:pairOpen") === "0" ? "" : "open"}>
+          <summary><b>🍽️ Pairing ideas for our menu</b></summary>${ideas}</details>`
+      : "";
+    const nLabels = list.filter((w) => w.label).length;
+    $("#share-labels").hidden = !nLabels;
+    $("#share-labels").textContent = `📤 Share ${plur(nLabels, "label")} for Claude`;
+    const det = $("#pairings details");
+    if (det) det.ontoggle = () => localStorage.setItem("xmas:pairOpen", det.open ? "1" : "0");
+    const value = list.filter((w) => !w.buy).reduce((n, w) => n + (+w.value || 0) * (+w.bottles || 1), 0);
+    const bottles = list.reduce((n, w) => n + (+w.bottles || 0), 0);
+    const byType = {};
+    for (const w of list) byType[w.wineType || "Other"] = (byType[w.wineType || "Other"] || 0) + (+w.bottles || 0);
+    const toBuy = list.filter((w) => w.buy).reduce((n, w) => n + (+w.bottles || 0), 0);
+    $("#wine-summary").innerHTML = list.length
+      ? `<b>${plur(bottles, "bottle")}</b>${value ? ` · ≈ <b>$${value.toLocaleString()}</b> in the cellar` : ""} · ${Object.entries(byType).filter(([, n]) => n).map(([t, n]) => `${n} ${t.toLowerCase()}`).join(" · ")}${toBuy ? ` · <b>${toBuy} to buy</b> (on the shopping list)` : ""}`
+      : "What we're drinking, who's bringing it, what it's worth, and what still needs buying. Snap a label photo for each bottle.";
+  }
+  bindDishButtons(el);
+}
+document.querySelectorAll("#tab-sweets [data-new], #tab-wine [data-new]").forEach((b) => {
+  b.onclick = () => openDish({ slot: b.dataset.new, day: "" });
+});
+
+// Gather label photos into files the phone can share/save (to send to Claude for values and notes).
+async function shareLabels() {
+  const wines = itemsFor("Wine").filter((w) => w.label);
+  const files = await Promise.all(wines.map(async (w, i) => {
+    const blob = await (await fetch(w.label)).blob();
+    const name = `${String(i + 1).padStart(2, "0")}-${(w.vintage ? w.vintage + "-" : "") + w.dish}`.replace(/[^\w-]+/g, "-").slice(0, 60);
+    return new File([blob], name + ".jpg", { type: "image/jpeg" });
+  }));
+  if (navigator.canShare?.({ files })) {
+    try { await navigator.share({ files, title: "Wine labels" }); return; } catch (e) { if (e.name === "AbortError") return; }
+  }
+  for (const f of files) { // fallback: download each one
+    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(f), download: f.name });
+    a.click();
+    await new Promise((r) => setTimeout(r, 300));
+  }
+}
+$("#share-labels").onclick = shareLabels;
+
+// ---------- dish dialog (meals, sweets and wine) ----------
 const dlg = $("#dish-dialog");
 const form = $("#dish-form");
 let editing = null;
+form.day.innerHTML = `<option value="">Any time</option>` + DAYS.map((d) => `<option value="${d}">${fmtDay(d)}</option>`).join("");
 
 function openDish(meal) {
   editing = meal;
-  $("#dish-dialog-title").textContent = `${meal.id ? "Edit" : "Add"} ${meal.slot.toLowerCase()} · ${shortDay(meal.day)}`;
-  form.dish.value = meal.dish || "";
-  form.cook.value = meal.id ? meal.cook || chefOf(meal.day, meal.slot) : chefOf(meal.day, meal.slot);
+  const special = isSpecial(meal.slot);
+  const wine = meal.slot === "Wine";
+  const what = special ? SPECIAL[meal.slot].noun : meal.slot.toLowerCase();
+  $("#dish-dialog-title").textContent = `${meal.id ? "Edit" : "Add"} ${what}${!special && meal.day ? " · " + shortDay(meal.day) : ""}`;
+  $("#dish-label").textContent = wine ? "Wine" : special ? "What" : "Dish";
+  form.dish.placeholder = wine ? "e.g. Napa cabernet" : special ? "e.g. Gingerbread cookies" : "e.g. Lobster stew";
+  $("#day-field").hidden = !special;
+  const courses = COURSES[meal.slot];
+  $("#course-field").hidden = !courses;
+  if (courses) {
+    form.course.innerHTML = courses.map((c) => `<option value="${c}">${c}</option>`).join("");
+    form.course.value = meal.id ? courseOf(meal) : meal.course || "Main";
+  }
+  form.day.value = meal.day || "";
+  $("#wine-fields").hidden = !wine;
+  form.wineType.value = meal.wineType || "Red";
+  form.bottles.value = meal.bottles ?? (meal.id ? "" : 2);
+  form.buy.checked = !!meal.buy;
+  form.vintage.value = meal.vintage || "";
+  form.value.value = meal.value || "";
+  $("#label-field").hidden = !wine;
+  labelData = meal.label || "";
+  showLabel();
+  $("#ingredients-field").hidden = wine;
+  $("#cook-label").textContent = wine ? "Who's bringing it" : "Who's making / bringing it";
+  $("#cook-hint").hidden = special;
+  form.cook.value = meal.id ? meal.cook || (special ? "" : chefOf(meal.day, meal.slot)) : special ? "" : chefOf(meal.day, meal.slot);
   $("#chef-list").innerHTML = chefNames().map((n) => `<option value="${esc(n)}">`).join("");
+  form.notes.placeholder = wine ? "e.g. for the prime rib" : "e.g. gluten-free, recipe link…";
   form.notes.value = meal.notes || "";
   form.ingredients.value = (meal.ingredients || []).map((i) => (i.qty ? `${i.qty} ${i.name}` : i.name)).join("\n");
   $("#dish-delete").hidden = !meal.id;
   dlg.showModal();
 }
+let labelData = "";
+function showLabel() {
+  $("#label-preview").hidden = !labelData;
+  $("#label-remove").hidden = !labelData;
+  if (labelData) $("#label-preview").src = labelData;
+}
+$("#label-input").onchange = async (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  labelData = await shrink(f, 700);
+  showLabel();
+  e.target.value = "";
+};
+$("#label-remove").onclick = () => { labelData = ""; showLabel(); };
 $("#dish-cancel").onclick = () => dlg.close();
 $("#dish-delete").onclick = async () => {
   if (confirm(`Delete "${editing.dish}"?`)) {
@@ -379,15 +635,20 @@ $("#dish-delete").onclick = async () => {
 };
 form.onsubmit = async (e) => {
   e.preventDefault();
+  const special = isSpecial(editing.slot);
+  const wine = editing.slot === "Wine";
   const data = {
-    day: editing.day,
+    day: special ? form.day.value : editing.day,
     slot: editing.slot,
     dish: form.dish.value.trim(),
     cook: form.cook.value.trim(),
     notes: form.notes.value.trim(),
-    ingredients: form.ingredients.value.split("\n").map(parseIngredient).filter(Boolean)
+    ingredients: wine ? [] : form.ingredients.value.split("\n").map(parseIngredient).filter(Boolean)
       .map(({ qty, name }) => ({ qty, name })),
   };
+  if (wine) Object.assign(data, { wineType: form.wineType.value, bottles: form.bottles.value, buy: form.buy.checked,
+    vintage: form.vintage.value.trim(), value: form.value.value, label: labelData });
+  if (COURSES[editing.slot]) data.course = form.course.value;
   if (editing.id) await store.update("meals", editing.id, data);
   else await store.add("meals", { ...data, addedBy: me });
   dlg.close();
@@ -416,10 +677,14 @@ $("#hide-done").onchange = (e) => { localStorage.setItem("xmas:hideDone", e.targ
 function shoppingItems() {
   const byKey = new Map();
   for (const meal of state.meals) {
-    if (dayFilter.size && !dayFilter.has(meal.day)) continue;
-    for (const ing of meal.ingredients || []) {
+    // "Any time" sweets/wine have no day: show them whatever the day filter.
+    if (dayFilter.size && meal.day && !dayFilter.has(meal.day)) continue;
+    const ings = meal.slot === "Wine"
+      ? (meal.buy ? [{ qty: meal.bottles ? `${meal.bottles} bottle${+meal.bottles === 1 ? "" : "s"}` : "", name: meal.dish, category: "Drinks" }] : [])
+      : meal.ingredients || [];
+    for (const ing of ings) {
       const key = ing.name.toLowerCase().replace(/\s+/g, " ");
-      if (!byKey.has(key)) byKey.set(key, { key: "ing:" + key, name: ing.name, uses: [], category: guessAisle(ing.name) });
+      if (!byKey.has(key)) byKey.set(key, { key: "ing:" + key, name: ing.name, uses: [], category: ing.category || guessAisle(ing.name) });
       byKey.get(key).uses.push({ qty: ing.qty, dish: meal.dish, day: meal.day });
     }
   }
@@ -526,3 +791,4 @@ $("#send").onsubmit = async (e) => {
 for (const col of Object.keys(state)) {
   store.subscribe(col, (rows) => { state[col] = rows; render(); });
 }
+route();

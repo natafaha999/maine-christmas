@@ -28,17 +28,41 @@
     </div>
     <div id="mode-banner" class="banner" hidden>Preview mode: changes are saved on this device only.</div>
     <nav class="tabs" role="tablist">
-      <button role="tab" data-tab="days" aria-selected="true">📅 Days</button>
-      <button role="tab" data-tab="shopping" aria-selected="false">🛒 Shopping <span id="shop-count" class="pill"></span></button>
-      <button role="tab" data-tab="chat" aria-selected="false">💬 Messages</button>
+      <button role="tab" data-tab="days" aria-selected="true"><span class="ti">📅</span>Days</button>
+      <button role="tab" data-tab="sweets" aria-selected="false"><span class="ti">🍪</span>Sweets</button>
+      <button role="tab" data-tab="wine" aria-selected="false"><span class="ti">🍷</span>Cellar</button>
+      <button role="tab" data-tab="shopping" aria-selected="false"><span class="ti">🛒<span id="shop-count" class="pill"></span></span>Shopping</button>
+      <button role="tab" data-tab="chat" aria-selected="false"><span class="ti">💬</span>Messages</button>
     </nav>
   </header>
 
   <main>
-    <div id="photos" class="hero"></div>
-    <p id="photo-status" class="small muted"></p>
-    <div id="roster-wrap"></div>
-    <section id="tab-days" class="tab"></section>
+    <section id="tab-days" class="tab">
+      <div id="photos" class="hero"></div>
+      <p id="photo-status" class="small muted"></p>
+      <div id="roster-wrap"></div>
+      <div id="days-list"></div>
+    </section>
+
+    <section id="tab-day" class="tab" hidden></section>
+
+    <section id="tab-sweets" class="tab" hidden>
+      <div class="card section-head">
+        <div class="row between"><h2>🍪 Baked goods &amp; sweets</h2><button class="btn" data-new="Sweets">+ Add</button></div>
+        <p class="muted small">Cookies, pies, cakes, candy… Who's making what, and when. Ingredients go on the shopping list.</p>
+      </div>
+      <div id="sweets-list"></div>
+    </section>
+
+    <section id="tab-wine" class="tab" hidden>
+      <div class="card section-head">
+        <div class="row between"><h2>🍷 Wine cellar</h2><button class="btn" data-new="Wine">+ Add bottle</button></div>
+        <p class="muted small" id="wine-summary"></p>
+        <button class="btn ghost small" id="share-labels" hidden>📤 Share labels for Claude</button>
+      </div>
+      <div id="pairings"></div>
+      <div id="wine-list"></div>
+    </section>
 
     <section id="tab-shopping" class="tab" hidden>
       <div class="card">
@@ -73,10 +97,28 @@
   <dialog id="dish-dialog">
     <form method="dialog" id="dish-form">
       <h3 id="dish-dialog-title">Add a dish</h3>
-      <label>Dish<input name="dish" required placeholder="e.g. Lobster stew" /></label>
-      <label>Who's making / bringing it <span class="muted small">(defaults to the meal's chef)</span><input name="cook" list="chef-list" placeholder="e.g. Aunt Sue" /></label>
+      <label><span id="dish-label">Dish</span><input name="dish" required placeholder="e.g. Lobster stew" /></label>
+      <label id="day-field" hidden>Day<select name="day"></select></label>
+      <label id="course-field" hidden>Course<select name="course"></select></label>
+      <div id="wine-fields" class="row wrap" hidden>
+        <label>Type<select name="wineType">
+          <option>Red</option><option>White</option><option>Sparkling</option><option>Rosé</option><option>Dessert</option><option>Other</option>
+        </select></label>
+        <label>Vintage<input name="vintage" inputmode="numeric" placeholder="e.g. 2019" style="width:6rem" /></label>
+        <label>Bottles<input name="bottles" type="number" min="0" step="1" inputmode="numeric" style="width:5rem" /></label>
+        <label>≈ $ per bottle<input name="value" type="number" min="0" step="1" inputmode="numeric" placeholder="e.g. 40" style="width:6.5rem" /></label>
+        <label class="check buy-check"><input type="checkbox" name="buy" /> Need to buy</label>
+      </div>
+      <div id="label-field" hidden>
+        <div class="row">
+          <label class="btn ghost small">📷 Label photo<input type="file" accept="image/*" capture="environment" hidden id="label-input" /></label>
+          <button type="button" class="link small" id="label-remove" hidden>remove</button>
+        </div>
+        <img id="label-preview" class="label-preview" alt="Wine label" hidden />
+      </div>
+      <label><span id="cook-label">Who's making / bringing it</span> <span class="muted small" id="cook-hint">(defaults to the meal's chef)</span><input name="cook" list="chef-list" placeholder="e.g. Aunt Lynn" /></label>
       <datalist id="chef-list"></datalist>
-      <label>Ingredients to buy <span class="muted small">(one per line, e.g. "2 lb butter")</span>
+      <label id="ingredients-field">Ingredients to buy <span class="muted small">(one per line, e.g. "2 lb butter")</span>
         <textarea name="ingredients" rows="6" placeholder="3 lb lobster meat&#10;1 qt heavy cream&#10;oyster crackers"></textarea>
       </label>
       <label>Notes<input name="notes" placeholder="e.g. gluten-free, recipe link…" /></label>

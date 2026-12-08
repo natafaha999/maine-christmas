@@ -322,3 +322,14 @@ main { padding-bottom: 130px; }
 /* shopping sections */
 .shop-section { margin: 22px 4px 2px; color: var(--green); display: flex; align-items: center; gap: 8px; }
 .shop-note { margin: 0 4px 10px; }
+.filter-note { background: #fff6d6; border-color: #f0dc8f; font-size: .9rem; }
+.version { text-align: center; margin-top: 30px; opacity: .6; }
+
+/* photos in Messages */
+.photos-card h2 { margin: 0; }
+.photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 6px; margin-top: 10px; }
+.thumb { aspect-ratio: 1; border: 0; border-radius: 8px; background-size: cover; background-position: center; cursor: pointer; padding: 0; }
+.photo-viewer { padding: 0; width: min(96vw, 900px); background: #000; overflow: hidden; }
+.photo-viewer img { display: block; width: 100%; max-height: 82vh; object-fit: contain; }
+.photo-viewer .hero-nav { position: absolute; }
+.pv-bar { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; color: #fff; font-size: .85rem; }

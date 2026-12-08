@@ -1,10 +1,12 @@
-import { createStore, applySeeds, familyKey, isPreview, WrongPassword } from "./store.js";
-import { DAYS, DAY_LABELS, DAY_SLOTS, MEAL_SLOTS, SHOPPING_CATEGORIES } from "./firebase-config.js";
-import { SEEDS } from "./seed.js";
+import { createStore, applySeeds, familyKey, isPreview, WrongPassword } from "./store.js?v=202612081951";
+import { DAYS, DAY_LABELS, DAY_SLOTS, MEAL_SLOTS, SHOPPING_CATEGORIES } from "./firebase-config.js?v=202612081951";
+import { SEEDS } from "./seed.js?v=202612081951";
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const esc = (s = "") =>
   String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+document.getElementById("version").textContent = new URL(import.meta.url).searchParams.get("v") || "dev";
 
 // ---------- Christmas lights ----------
 function hangLights() {
@@ -187,45 +189,44 @@ function updatePhotoCss() {
 
 function renderPhotos() {
   updatePhotoCss();
-  const el = $("#photos");
   const photos = state.photos;
-  $("#bg").className = photos.length ? `ph-${((photoIdx % photos.length) + photos.length) % photos.length}` : "";
-  if (!photos.length) {
-    el.className = "hero empty-hero";
-    el.innerHTML = `<div class="hero-empty"><div class="hero-emoji">🎄🦞🌊</div>
-      <p>Add some family photos!</p>
-      <label class="btn">📷 Add photos<input type="file" accept="image/*" multiple hidden data-upload /></label></div>`;
-  } else {
-    photoIdx = ((photoIdx % photos.length) + photos.length) % photos.length;
-    const p = photos[photoIdx];
-    el.className = "hero";
-    el.innerHTML = `
-      ${photos.map((ph, i) => `<img src="${ph.data}" alt="Family photo" class="${i === photoIdx ? "on" : ""}" />`).join("")}
-      <button class="hero-nav prev" aria-label="Previous photo">‹</button>
-      <button class="hero-nav next" aria-label="Next photo">›</button>
-      <div class="hero-bar">
-        <span class="hero-by">${p.by ? "📷 " + esc(p.by) : ""}</span>
-        <span class="hero-actions">
-          <label class="hero-btn">＋ Add<input type="file" accept="image/*" multiple hidden data-upload /></label>
-          <button class="hero-btn" data-delphoto="${p.id}">Remove</button>
-        </span>
-      </div>
-      <div class="dots">${photos.map((_, i) => `<span class="${i === photoIdx ? "on" : ""}"></span>`).join("")}</div>`;
-    el.querySelector(".prev").onclick = () => showPhoto(photoIdx - 1);
-    el.querySelector(".next").onclick = () => showPhoto(photoIdx + 1);
-    el.querySelector("[data-delphoto]").onclick = async () => {
-      if (confirm("Remove this photo for everyone?")) await store.remove("photos", p.id);
-    };
-  }
-  el.querySelector("[data-upload]").onchange = (e) => uploadPhotos([...e.target.files]);
+  const grid = $("#photo-grid");
+  grid.innerHTML = photos.length
+    ? photos.map((p, i) => `<button class="thumb ph-${i}" data-photo="${i}" aria-label="Open photo ${i + 1}"></button>`).join("")
+    : `<p class="muted small">No photos yet. Add some from your camera roll and they'll show up behind each day's heading.</p>`;
+  grid.querySelectorAll("[data-photo]").forEach((t) => (t.onclick = () => openViewer(+t.dataset.photo)));
+  // the page background slowly cycles through the photos
   clearInterval(photoTimer);
-  if (photos.length > 1) photoTimer = setInterval(() => showPhoto(photoIdx + 1), 7000);
+  const setBg = () => ($("#bg").className = photos.length ? `ph-${photoIdx++ % photos.length}` : "");
+  setBg();
+  if (photos.length > 1) photoTimer = setInterval(setBg, 12000);
+  if (viewerIdx !== null) showViewer();
 }
+$("#tab-chat [data-upload]").onchange = (e) => uploadPhotos([...e.target.files]);
 
-function showPhoto(i) {
-  photoIdx = i;
-  renderPhotos();
+let viewerIdx = null;
+const viewer = $("#photo-viewer");
+function openViewer(i) {
+  viewerIdx = i;
+  showViewer();
+  viewer.showModal();
 }
+function showViewer() {
+  const n = state.photos.length;
+  if (!n) { viewer.close(); return; }
+  viewerIdx = ((viewerIdx % n) + n) % n;
+  const p = state.photos[viewerIdx];
+  $("#pv-img").src = p.data;
+  $("#pv-by").textContent = `${viewerIdx + 1} of ${n}${p.by ? " · 📷 " + p.by : ""}`;
+}
+viewer.addEventListener("close", () => (viewerIdx = null));
+$("#pv-prev").onclick = () => { viewerIdx--; showViewer(); };
+$("#pv-next").onclick = () => { viewerIdx++; showViewer(); };
+$("#pv-close").onclick = () => viewer.close();
+$("#pv-remove").onclick = async () => {
+  const p = state.photos[viewerIdx];
+  if (p && confirm("Remove this photo for everyone?")) await store.remove("photos", p.id);
+};
 
 // Shrink a photo so it fits comfortably in the database (each entry must stay under 1 MB).
 async function shrink(file, limit = 1400) {
@@ -254,8 +255,6 @@ async function uploadPhotos(files) {
     }
   }
   status.textContent = "";
-  photoIdx = state.photos.length - 1;
-  renderPhotos();
 }
 
 // ---------- chefs ----------
@@ -749,6 +748,7 @@ function shoppingItems() {
         : meal.ingredients || [];
     const section = meal.slot === "Wine" || meal.slot === "Snacks" ? "extra" : "meals";
     for (const ing of ings) {
+      if (!ing || !ing.name) continue;
       const name = ing.name.toLowerCase().replace(/\s+/g, " ");
       const key = (section === "meals" ? "ing:" : "add:") + name;
       if (!byKey.has(key)) byKey.set(key, { key, section, name: ing.name, uses: [], category: ing.category || guessAisle(ing.name) });
@@ -797,14 +797,23 @@ function renderShopping() {
           </label>`).join("")}
       </div>`).join("") : `<div class="card empty">${empty}</div>`;
   };
+  const filterNote = dayFilter.size
+    ? `<div class="card filter-note">Showing only ${[...dayFilter].sort().map(shortDay).join(", ")}. <button class="link" data-clear-filter>Show all days</button></div>`
+    : "";
   for (const [section, el, count, empty] of [
     ["meals", "#shopping-meals", "#count-meals", "Nothing yet. Add ingredients to dishes on the Days tab."],
     ["extra", "#shopping-extra", "#count-extra", "Nothing extra yet. Add items above, or from Messages."],
   ]) {
-    const all = items.filter((i) => i.section === section);
-    $(count).textContent = all.filter((i) => !i.done).length || "";
-    $(el).innerHTML = listHtml(all.filter((i) => !(hideDone && i.done)), empty);
+    try {
+      const all = items.filter((i) => i.section === section);
+      $(count).textContent = all.filter((i) => !i.done).length || "";
+      $(el).innerHTML = (section === "meals" ? filterNote : "") + listHtml(all.filter((i) => !(hideDone && i.done)), empty);
+    } catch (err) {
+      console.error(err);
+      $(el).innerHTML = `<div class="card empty">Couldn't show this list (${esc(err.message)}). Please tell Natasha.</div>`;
+    }
   }
+  $("#tab-shopping").querySelectorAll("[data-clear-filter]").forEach((b) => (b.onclick = () => { dayFilter.clear(); renderShopping(); }));
 
   $("#tab-shopping").querySelectorAll("input[data-key]").forEach((cb) => {
     cb.onchange = () => toggleItem(cb.dataset.key, cb.checked);

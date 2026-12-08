@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Christmas in Maine — Food Plan</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>" />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=202612081951" />
 </head>
 <body>
   <div id="bg" aria-hidden="true"></div>
@@ -43,8 +43,6 @@
 
   <main>
     <section id="tab-days" class="tab">
-      <div id="photos" class="hero"></div>
-      <p id="photo-status" class="small muted"></p>
       <div id="roster-wrap"></div>
       <div id="days-list"></div>
     </section>
@@ -103,6 +101,14 @@
     </section>
 
     <section id="tab-chat" class="tab" hidden>
+      <div class="card photos-card">
+        <div class="row between">
+          <h2>📷 Family photos</h2>
+          <label class="btn small">+ Add photos<input type="file" accept="image/*" multiple hidden data-upload /></label>
+        </div>
+        <p id="photo-status" class="small muted"></p>
+        <div id="photo-grid" class="photo-grid"></div>
+      </div>
       <div class="card chat">
         <h2>Messages</h2>
         <p class="muted small">Ideas, requests, "we're out of coffee"… Tap <b>🛒 Add to list</b> on a message to put it on the shopping list.</p>
@@ -113,7 +119,21 @@
         </form>
       </div>
     </section>
+    <p class="version muted small">Version <span id="version">1</span></p>
   </main>
+
+  <dialog id="photo-viewer" class="photo-viewer">
+    <img id="pv-img" alt="Family photo" />
+    <button class="hero-nav prev" id="pv-prev" aria-label="Previous photo">‹</button>
+    <button class="hero-nav next" id="pv-next" aria-label="Next photo">›</button>
+    <div class="pv-bar">
+      <span id="pv-by"></span>
+      <span class="row">
+        <button class="hero-btn" id="pv-remove">Remove</button>
+        <button class="hero-btn" id="pv-close">Close</button>
+      </span>
+    </div>
+  </dialog>
 
   <dialog id="dish-dialog">
     <form method="dialog" id="dish-form">
@@ -158,6 +178,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="app.js"></script>
+  <script type="module" src="app.js?v=202612081951"></script>
 </body>
 </html>

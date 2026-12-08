@@ -4,6 +4,8 @@ export const firebaseConfig = null;
 
 // The days we're planning for. Edit freely.
 export const DAYS = [
+  "2026-12-20",
+  "2026-12-21",
   "2026-12-22",
   "2026-12-23",
   "2026-12-24",
@@ -11,6 +13,14 @@ export const DAYS = [
   "2026-12-26",
   "2026-12-27",
 ];
+
+// Optional subtitle shown under a day's heading.
+export const DAY_LABELS = {
+  "2026-12-20": "Everyone arrives · Seafood night 🦞",
+  "2026-12-24": "Christmas Eve",
+  "2026-12-25": "Christmas Day 🎄",
+  "2026-12-27": "Last day",
+};
 
 export const MEAL_SLOTS = ["Breakfast", "Lunch", "Dinner", "Snacks & drinks"];
 

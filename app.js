@@ -1,5 +1,6 @@
 import { createStore } from "./store.js";
-import { DAYS, MEAL_SLOTS, SHOPPING_CATEGORIES } from "./firebase-config.js";
+import { DAYS, DAY_LABELS, MEAL_SLOTS, SHOPPING_CATEGORIES } from "./firebase-config.js";
+import { SEED } from "./seed.js";
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const esc = (s = "") =>
@@ -42,7 +43,7 @@ export function parseIngredient(line) {
 const AISLES = [
   // specific phrases first, so "oyster crackers" isn't seafood and "peanut butter" isn't dairy
   ["Pantry", /cracker|cranberry sauce|peanut butter|broth|stock|bouillon|canned|chips/i],
-  ["Produce", /apple|banana|berr|lemon|lime|orange|potato|onion|garlic|carrot|celery|lettuce|salad|greens|spinach|kale|herb|parsley|thyme|rosemary|sage|basil|cilantro|tomato|bell pepper|jalape|squash|pumpkin|mushroom|avocado|fruit|grape|pear|cranberr|brussels|broccoli|green bean|asparagus|cucumber|ginger|scallion|leek|shallot|beet|parsnip|sweet potato|yam/i],
+  ["Produce", /vegetable|veggie|crudit|apple|banana|berr|lemon|lime|orange|potato|onion|garlic|carrot|celery|lettuce|salad|greens|spinach|kale|herb|parsley|thyme|rosemary|sage|basil|cilantro|tomato|bell pepper|jalape|squash|pumpkin|mushroom|avocado|fruit|grape|pear|cranberr|brussels|broccoli|green bean|asparagus|cucumber|ginger|scallion|leek|shallot|beet|parsnip|sweet potato|yam/i],
   ["Meat & seafood", /lobster|clam|scallop|shrimp|haddock|cod|salmon|fish|oyster|mussel|crab|beef|steak|roast|\bham\b|turkey|chicken|pork|bacon|sausage|\blamb|prime rib|tenderloin|meat/i],
   ["Frozen", /frozen|ice cream|\bice\b|\bpeas\b/i],
   ["Dairy & eggs", /milk|cream|butter|cheese|egg|yogurt|sour cream|half[- ]and[- ]half|creme|ricotta|mozzarella|parmesan|cheddar/i],
@@ -57,6 +58,7 @@ const guessAisle = (name) => (AISLES.find(([, re]) => re.test(name)) || ["Other"
 const state = { meals: [], extras: [], checked: [], messages: [] };
 const store = await createStore();
 if (store.mode === "local") $("#mode-banner").hidden = false;
+await store.seedIfEmpty(SEED);
 
 
 function render() {
@@ -95,7 +97,7 @@ function renderDays() {
           </button>`).join("") : `<div class="empty">Nothing planned yet</div>`}
       </div>`;
     }).join("");
-    return `<div class="card day ${day === todayIso ? "today" : ""}" id="day-${day}"><h2>${fmtDay(day)}</h2>${slots}</div>`;
+    return `<div class="card day ${day === todayIso ? "today" : ""}" id="day-${day}"><h2>${fmtDay(day)}</h2>${DAY_LABELS[day] ? `<div class="day-label">${esc(DAY_LABELS[day])}</div>` : ""}${slots}</div>`;
   }).join("");
 
   el.querySelectorAll("[data-add]").forEach((b) => {
@@ -179,7 +181,7 @@ function shoppingItems() {
   const items = [...byKey.values()].map((i) => ({ ...i, done: checked.has(i.key) }));
   for (const x of state.extras) {
     items.push({ key: "extra:" + x.id, extraId: x.id, name: x.name, category: x.category || guessAisle(x.name),
-      uses: [{ qty: x.qty, dish: x.addedBy ? `added by ${x.addedBy}` : "extra" }], done: !!x.done });
+      uses: [{ qty: x.qty, dish: x.addedBy ? `added by ${x.addedBy}` : "" }], done: !!x.done });
   }
   return items;
 }

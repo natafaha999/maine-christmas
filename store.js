@@ -33,6 +33,14 @@ async function firebaseStore() {
     remove(col, id) {
       return fs.deleteDoc(fs.doc(db, col, id));
     },
+    async seedIfEmpty(seed) {
+      const any = await fs.getDocs(fs.query(fs.collection(db, "meals"), fs.limit(1)));
+      if (!any.empty) return;
+      const now = Date.now();
+      for (const [col, rows] of Object.entries(seed))
+        for (const [i, { id, ...doc }] of rows.entries())
+          await fs.setDoc(fs.doc(db, col, id), { ...doc, createdAt: now + i });
+    },
   };
 }
 
@@ -64,6 +72,12 @@ function localStore() {
     },
     async remove(col, id) {
       write(col, read(col).filter((r) => r.id !== id));
+    },
+    async seedIfEmpty(seed) {
+      if (localStorage.getItem(key("meals"))) return;
+      const now = Date.now();
+      for (const [col, rows] of Object.entries(seed))
+        write(col, rows.map((r, i) => ({ ...r, createdAt: now + i })));
     },
   };
 }

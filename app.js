@@ -1,6 +1,6 @@
-import { createStore, applySeeds, familyKey, isPreview, WrongPassword } from "./store.js?v=202612081953";
-import { DAYS, DAY_LABELS, DAY_SLOTS, MEAL_SLOTS, SHOPPING_CATEGORIES } from "./firebase-config.js?v=202612081953";
-import { SEEDS } from "./seed.js?v=202612081953";
+import { createStore, applySeeds, familyKey, isPreview, WrongPassword } from "./store.js?v=202612082132";
+import { DAYS, DAY_LABELS, DAY_SLOTS, MEAL_SLOTS, SHOPPING_CATEGORIES } from "./firebase-config.js?v=202612082132";
+import { SEEDS } from "./seed.js?v=202612082132";
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const esc = (s = "") =>
@@ -173,8 +173,63 @@ let photoTimer = null;
 // Each photo becomes a CSS class (.ph-0, .ph-1, …) so day banners and the page background
 // can reuse it without copying the image data around on every update.
 let photoCssKey = "";
+// ---------- duplicate photos ----------
+// Each photo gets a tiny "looks like" fingerprint (an 8x8 brightness pattern), so the same picture
+// uploaded twice, even from different phones, is recognised as a duplicate.
+const fpCache = new Map();
+async function fingerprint(dataUrl) {
+  const img = await createImageBitmap(await (await fetch(dataUrl)).blob());
+  const c = document.createElement("canvas");
+  c.width = c.height = 8;
+  const g = c.getContext("2d");
+  g.drawImage(img, 0, 0, 8, 8);
+  const px = g.getImageData(0, 0, 8, 8).data;
+  const lum = [];
+  for (let i = 0; i < px.length; i += 4) lum.push(px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114);
+  const avg = lum.reduce((a, b) => a + b, 0) / lum.length;
+  return lum.map((v) => (v > avg ? "1" : "0")).join("");
+}
+const sameLook = (a, b) => {
+  let d = 0;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i] && ++d > 3) return false;
+  return true;
+};
+const fpOf = (p) => p.fp || fpCache.get(p.id);
+// Work out fingerprints for photos uploaded before this existed (and save them for everyone).
+let fpBusy = false;
+async function fillFingerprints() {
+  if (fpBusy) return;
+  fpBusy = true;
+  try {
+    for (const p of state.photos) {
+      if (fpOf(p)) continue;
+      const fp = await fingerprint(p.data).catch(() => "");
+      if (!fp) continue;
+      fpCache.set(p.id, fp);
+      store.update("photos", p.id, { fp }).catch(() => {});
+    }
+  } finally {
+    fpBusy = false;
+  }
+  renderPhotos();
+}
+// The photos to show: the first copy of each, oldest first.
+function uniquePhotos() {
+  const keep = [];
+  for (const p of state.photos) {
+    const fp = fpOf(p);
+    if (fp && keep.some((k) => fpOf(k) && sameLook(fpOf(k), fp))) continue;
+    keep.push(p);
+  }
+  return keep;
+}
+const duplicatePhotos = () => {
+  const keep = new Set(uniquePhotos().map((p) => p.id));
+  return state.photos.filter((p) => !keep.has(p.id));
+};
+
 function updatePhotoCss() {
-  const key = state.photos.map((p) => p.id).join(",");
+  const key = uniquePhotos().map((p) => p.id).join(",");
   if (key === photoCssKey) return;
   photoCssKey = key;
   let tag = $("#photo-css");
@@ -183,13 +238,22 @@ function updatePhotoCss() {
     tag.id = "photo-css";
     document.head.append(tag);
   }
-  tag.textContent = state.photos.map((p, i) => `.ph-${i}{background-image:url("${p.data}")}`).join("\n");
+  tag.textContent = uniquePhotos().map((p, i) => `.ph-${i}{background-image:url("${p.data}")}`).join("\n");
   renderDays();
 }
 
 function renderPhotos() {
+  if (state.photos.some((p) => !fpOf(p))) fillFingerprints();
   updatePhotoCss();
-  const photos = state.photos;
+  const photos = uniquePhotos();
+  const dupes = duplicatePhotos();
+  $("#photo-dupes").innerHTML = dupes.length
+    ? `${dupes.length} duplicate photo${dupes.length === 1 ? " is" : "s are"} hidden. <button class="link" id="remove-dupes">Remove ${dupes.length === 1 ? "it" : "them"}</button>`
+    : "";
+  if (dupes.length) $("#remove-dupes").onclick = async () => {
+    if (!confirm(`Delete ${dupes.length} duplicate photo${dupes.length === 1 ? "" : "s"} for everyone? One copy of each stays.`)) return;
+    for (const p of dupes) await store.remove("photos", p.id);
+  };
   const grid = $("#photo-grid");
   grid.innerHTML = photos.length
     ? photos.map((p, i) => `<button class="thumb ph-${i}" data-photo="${i}" aria-label="Open photo ${i + 1}"></button>`).join("")
@@ -212,10 +276,11 @@ function openViewer(i) {
   viewer.showModal();
 }
 function showViewer() {
-  const n = state.photos.length;
+  const list = uniquePhotos();
+  const n = list.length;
   if (!n) { viewer.close(); return; }
   viewerIdx = ((viewerIdx % n) + n) % n;
-  const p = state.photos[viewerIdx];
+  const p = list[viewerIdx];
   $("#pv-img").src = p.data;
   $("#pv-by").textContent = `${viewerIdx + 1} of ${n}${p.by ? " · 📷 " + p.by : ""}`;
 }
@@ -224,7 +289,7 @@ $("#pv-prev").onclick = () => { viewerIdx--; showViewer(); };
 $("#pv-next").onclick = () => { viewerIdx++; showViewer(); };
 $("#pv-close").onclick = () => viewer.close();
 $("#pv-remove").onclick = async () => {
-  const p = state.photos[viewerIdx];
+  const p = uniquePhotos()[viewerIdx];
   if (p && confirm("Remove this photo for everyone?")) await store.remove("photos", p.id);
 };
 
@@ -245,16 +310,23 @@ async function shrink(file, limit = 1400) {
 
 async function uploadPhotos(files) {
   const status = $("#photo-status");
+  let skipped = 0;
+  const seen = state.photos.map(fpOf).filter(Boolean);
   for (const [i, f] of files.entries()) {
     status.textContent = `Uploading photo ${i + 1} of ${files.length}…`;
     try {
-      await store.add("photos", { data: await shrink(f), by: me });
+      const data = await shrink(f);
+      const fp = await fingerprint(data);
+      if (seen.some((s) => sameLook(s, fp))) { skipped++; continue; }
+      seen.push(fp);
+      await store.add("photos", { data, fp, by: me });
     } catch (err) {
       console.error(err);
       alert(`Couldn't add ${f.name}. ${store.mode === "local" ? "(Preview mode can only hold a few photos.)" : ""}`);
     }
   }
-  status.textContent = "";
+  status.textContent = skipped ? `Skipped ${skipped} photo${skipped === 1 ? "" : "s"} already in the album.` : "";
+  if (skipped) setTimeout(() => (status.textContent = ""), 6000);
 }
 
 // ---------- chefs ----------
@@ -341,7 +413,7 @@ function chefSelect(day, slot) {
 }
 
 // ---------- days ----------
-const SPECIAL = { Sweets: { icon: "🍪", noun: "treat" }, Wine: { icon: "🍷", noun: "wine" }, Snacks: { icon: "🥨", noun: "snack or drink" } };
+const SPECIAL = { Sweets: { icon: "🍪", noun: "treat" }, Wine: { icon: "🍷", noun: "wine" }, Snacks: { icon: "🥨", noun: "snack or drink" }, Activity: { icon: "⛸️", noun: "activity" } };
 const SUPPLY_ICON = { Breakfast: "🥯", Snack: "🥨", Drink: "🥤" };
 // Supply items are "on hand" from their day (or the whole stay if no day) onwards.
 const supplyOn = (day, kinds) => itemsFor("Snacks").filter((s) => kinds.includes(s.supplyKind || "Snack") && (!s.day || s.day <= day));
@@ -349,9 +421,27 @@ const isSpecial = (slot) => slot in SPECIAL;
 const itemsFor = (slot, day) => state.meals.filter((m) => m.slot === slot && (day === undefined || m.day === day));
 const plur = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
+// Rough sort order for times people type ("9am", "2:30 pm", "14:00", "morning", "after dinner").
+function timeKey(t = "") {
+  const s = String(t).toLowerCase();
+  const m = s.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/);
+  if (m) {
+    let h = +m[1] % 12;
+    if (m[3] === "pm" || (!m[3] && +m[1] >= 1 && +m[1] <= 6)) h += 12;
+    if (!m[3] && +m[1] >= 13) h = +m[1];
+    return h * 60 + (+m[2] || 0);
+  }
+  if (/morning|breakfast/.test(s)) return 9 * 60;
+  if (/lunch|noon|midday/.test(s)) return 12 * 60;
+  if (/afternoon/.test(s)) return 15 * 60;
+  if (/evening|dinner|night/.test(s)) return 18 * 60;
+  return 24 * 60;
+}
+
 function dishMeta(d, chef = "") {
   const ings = (d.ingredients || []).length;
   return [
+    d.slot === "Activity" && [d.time && "🕒 " + esc(d.time), d.where && "📍 " + esc(d.where), d.going && "👥 " + esc(d.going)].filter(Boolean).join(" · "),
     d.slot === "Snacks" && [SUPPLY_ICON[d.supplyKind || "Snack"] + " " + (d.supplyKind || "Snack"), d.where && "from " + esc(d.where), d.buy && "🛒 on list"].filter(Boolean).join(" · "),
     d.slot === "Wine" && [d.vintage, d.wineType, d.bottles && plur(+d.bottles, "bottle"), d.value && `≈ $${d.value} ea${d.valueEst ? " (est.)" : ""}`].filter(Boolean).join(" · "),
     d.cook && d.cook !== chef && "🙋 " + esc(d.cook),
@@ -403,7 +493,7 @@ function pairingHtml(dishes) {
 }
 
 function dayHead(day, big = false) {
-  const n = state.photos.length;
+  const n = uniquePhotos().length;
   const photo = n ? `has-photo ph-${(DAYS.indexOf(day) + 1) % n}` : "";
   return `<div class="day-head ${photo} ${big ? "big" : ""}"><h2>${fmtDay(day)}</h2>${DAY_LABELS[day] ? `<div class="day-label">${esc(DAY_LABELS[day])}</div>` : ""}${headcount(day)}</div>`;
 }
@@ -466,8 +556,8 @@ function renderDays() {
       return `<div class="sum-line"><span class="sum-slot">${esc(slot)}</span>
         <span>${chef ? `<span class="sum-chef">👩‍🍳 ${esc(chef)}</span>` : ""}${esc(dishes.map((d) => d.dish).join(", "))}</span></div>`;
     }).join("");
-    const extras = ["Sweets", "Wine"].map((slot) => {
-      const list = itemsFor(slot, day);
+    const extras = ["Activity", "Sweets", "Wine"].map((slot) => {
+      const list = itemsFor(slot, day).sort((a, b) => timeKey(a.time) - timeKey(b.time));
       return list.length ? `<div class="sum-line"><span class="sum-slot">${SPECIAL[slot].icon}</span><span>${esc(list.map((d) => d.dish).join(", "))}</span></div>` : "";
     }).join("");
     return `<a class="card day day-card ${day === todayIso ? "today" : ""}" href="#day/${day}" id="day-${day}">
@@ -489,9 +579,9 @@ function renderDayScreen() {
   const i = DAYS.indexOf(day);
   const el = $("#tab-day");
   const special = (slot) => {
-    const list = itemsFor(slot, day);
-    return `<div class="slot">
-      <div class="slot-head"><span class="slot-name">${SPECIAL[slot].icon} ${slot}</span>
+    const list = itemsFor(slot, day).sort((a, b) => timeKey(a.time) - timeKey(b.time));
+    return `<div class="slot ${slot === "Activity" ? "activities" : ""}">
+      <div class="slot-head"><span class="slot-name">${SPECIAL[slot].icon} ${slot === "Activity" ? "Activities" : slot}</span>
         <button class="btn ghost small" data-new="${slot}" data-day="${day}">+ Add ${SPECIAL[slot].noun}</button></div>
       ${list.length ? list.map((d) => dishButton(d)).join("") : `<div class="empty">None yet</div>`}
     </div>`;
@@ -506,6 +596,7 @@ function renderDayScreen() {
     </div>
     <div class="card day">
       ${dayHead(day, true)}
+      ${special("Activity")}
       ${(DAY_SLOTS[day] || MEAL_SLOTS).map((slot) => slotHtml(day, slot)).join("")}
       ${special("Sweets")}
       ${special("Wine")}
@@ -700,24 +791,34 @@ function openDish(meal) {
   $("#label-field").hidden = !wine;
   labelData = meal.label || "";
   showLabel();
+  const activity = meal.slot === "Activity";
+  $("#activity-fields").hidden = !activity;
+  form.time.value = meal.time || "";
+  form.whereAct.value = meal.where || "";
+  form.going.value = meal.going || "";
   const supply = meal.slot === "Snacks";
   $("#supply-fields").hidden = !supply;
   form.supplyKind.value = meal.supplyKind || "Snack";
   form.where.value = meal.where || "";
   form.supplyBuy.checked = !!meal.buy;
-  if (supply) {
+  if (activity) {
+    $("#dish-label").textContent = "Activity";
+    form.dish.placeholder = "e.g. Ice skating";
+    $("#day-field").firstChild.textContent = "Day";
+  } else if (supply) {
     $("#dish-label").textContent = "What";
     form.dish.placeholder = "e.g. Bagels";
     $("#day-field").firstChild.textContent = "Available from";
   } else {
     $("#day-field").firstChild.textContent = "Day";
   }
-  $("#ingredients-field").hidden = wine || supply;
+  $("#ingredients-field").hidden = wine || supply || activity;
+  $("#cook-field").hidden = activity;
   $("#cook-label").textContent = wine ? "Who's bringing it" : supply ? "Who's getting it" : "Who's making / bringing it";
   $("#cook-hint").hidden = special;
   form.cook.value = meal.id ? meal.cook || (special ? "" : chefOf(meal.day, meal.slot)) : special ? "" : chefOf(meal.day, meal.slot);
   $("#chef-list").innerHTML = chefNames().map((n) => `<option value="${esc(n)}">`).join("");
-  form.notes.placeholder = wine ? "e.g. for the prime rib" : "e.g. gluten-free, recipe link…";
+  form.notes.placeholder = wine ? "e.g. for the prime rib" : activity ? "e.g. book ahead, bring skates, $12 each" : "e.g. gluten-free, recipe link…";
   form.notes.value = meal.notes || "";
   form.ingredients.value = (meal.ingredients || []).map((i) => (i.qty ? `${i.qty} ${i.name}` : i.name)).join("\n");
   $("#dish-delete").hidden = !meal.id;
@@ -769,6 +870,7 @@ form.onsubmit = async (e) => {
       value: typed || String(priceGuess(data.dish, form.wineType.value).price), valueEst: !typed });
   }
   if (COURSES[editing.slot]) data.course = form.course.value;
+  if (editing.slot === "Activity") Object.assign(data, { ingredients: [], time: form.time.value.trim(), where: form.whereAct.value.trim(), going: form.going.value.trim() });
   if (editing.slot === "Snacks") Object.assign(data, { ingredients: [], supplyKind: form.supplyKind.value, where: form.where.value.trim(), buy: form.supplyBuy.checked });
   if (editing.id) await store.update("meals", editing.id, data);
   else await store.add("meals", { ...data, addedBy: me });

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Christmas in Maine — Food Plan</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>" />
-  <link rel="stylesheet" href="styles.css?v=202612081953" />
+  <link rel="stylesheet" href="styles.css?v=202612082132" />
 </head>
 <body>
   <div id="bg" aria-hidden="true"></div>
@@ -107,6 +107,7 @@
           <label class="btn small">+ Add photos<input type="file" accept="image/*" multiple hidden data-upload /></label>
         </div>
         <p id="photo-status" class="small muted"></p>
+        <p id="photo-dupes" class="small"></p>
         <div id="photo-grid" class="photo-grid"></div>
       </div>
       <div class="card chat">
@@ -151,6 +152,11 @@
         <label class="check buy-check"><input type="checkbox" name="buy" /> Need to buy</label>
         <p id="price-hint" class="price-hint small" hidden></p>
       </div>
+      <div id="activity-fields" class="row wrap" hidden>
+        <label>When<input name="time" placeholder="e.g. 2pm, after lunch" style="width:9rem" /></label>
+        <label>Where<input name="whereAct" placeholder="e.g. Kennebunk rink" style="width:11rem" /></label>
+        <label style="flex-basis:100%">Who's going<input name="going" placeholder="e.g. everyone, the girls + Nick" /></label>
+      </div>
       <div id="supply-fields" class="row wrap" hidden>
         <label>Type<select name="supplyKind"><option>Breakfast</option><option>Snack</option><option>Drink</option></select></label>
         <label>From<input name="where" placeholder="e.g. Kport Bagel" style="width:10rem" /></label>
@@ -163,7 +169,7 @@
         </div>
         <img id="label-preview" class="label-preview" alt="Wine label" hidden />
       </div>
-      <label><span id="cook-label">Who's making / bringing it</span> <span class="muted small" id="cook-hint">(defaults to the meal's chef)</span><input name="cook" list="chef-list" placeholder="e.g. Aunt Lynn" /></label>
+      <label id="cook-field"><span id="cook-label">Who's making / bringing it</span> <span class="muted small" id="cook-hint">(defaults to the meal's chef)</span><input name="cook" list="chef-list" placeholder="e.g. Aunt Lynn" /></label>
       <datalist id="chef-list"></datalist>
       <label id="ingredients-field">Ingredients to buy <span class="muted small">(one per line, e.g. "2 lb butter")</span>
         <textarea name="ingredients" rows="6" placeholder="3 lb lobster meat&#10;1 qt heavy cream&#10;oyster crackers"></textarea>
@@ -179,6 +185,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="app.js?v=202612081953"></script>
+  <script type="module" src="app.js?v=202612082132"></script>
 </body>
 </html>

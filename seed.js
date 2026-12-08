@@ -46,4 +46,17 @@ const BATCH_3 = {
   ],
 };
 
-export const SEEDS = [BATCH_1, BATCH_2, BATCH_3];
+// Who's coming. Stored in the "chefs" collection (everyone in it can be picked as a chef,
+// except kids and pets). arrive/leave default to the first/last day.
+const BATCH_4 = {
+  chefs: [
+    ...["Nick", "Kova", "Kamo", "Natasha", "Ella", "Iksu"].map((name) => ({ id: name.toLowerCase(), name, kind: "adult", arrive: "2026-12-20" })),
+    ...["Ellie", "Mollie", "Sami"].map((name) => ({ id: name.toLowerCase(), name, kind: "kid", arrive: "2026-12-20" })),
+    { id: "brady", name: "Brady", kind: "dog", arrive: "2026-12-20" },
+    { id: "aunt-lynn", name: "Aunt Lynn", kind: "adult", arrive: "2026-12-22" },
+    { id: "lance", name: "Lance", kind: "adult", arrive: "2026-12-22" },
+    { id: "kathy", name: "Kathy", kind: "adult", arrive: "2026-12-22" },
+  ],
+};
+
+export const SEEDS = [BATCH_1, BATCH_2, BATCH_3, BATCH_4];

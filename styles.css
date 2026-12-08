@@ -222,3 +222,17 @@ html { background: var(--bg); }
   to { background-position: 0 180px, 0 230px, 0 260px, 0 200px, 0 150px, 0 210px, 0 0; }
 }
 @media (prefers-reduced-motion: reduce) { .lock { animation: none; } }
+
+/* Who's coming */
+.headcount { font-size: .85rem; color: var(--muted); margin-top: 2px; }
+.day-head.has-photo .headcount { color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,.6); }
+.roster summary { cursor: pointer; list-style: none; display: flex; gap: 8px; align-items: baseline; }
+.roster summary::-webkit-details-marker { display: none; }
+.roster summary::after { content: "▾"; margin-left: auto; color: var(--muted); }
+.roster[open] summary::after { content: "▴"; }
+.roster-rows { margin: 10px 0; }
+.roster-row { display: grid; grid-template-columns: 1fr 4.6rem 5.2rem 5.2rem 1.4rem; gap: 6px; align-items: center; padding: 4px 0; }
+.roster-row select { padding: 5px 4px; font-size: .85rem; }
+.roster-labels { padding-bottom: 0; }
+.pname { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#roster-wrap { margin-top: 10px; }

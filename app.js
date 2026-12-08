@@ -113,6 +113,7 @@ await applySeeds(store, SEEDS);
 
 function render() {
   renderPhotos();
+  renderRoster();
   renderDays();
   renderShopping();
   renderChat();
@@ -227,7 +228,64 @@ async function uploadPhotos(files) {
 // ---------- chefs ----------
 const slotId = (day, slot) => `${day}_${slot}`;
 const chefOf = (day, slot) => state.slots.find((s) => s.id === slotId(day, slot))?.chef || "";
-const chefNames = () => [...new Set(state.chefs.map((c) => c.name))].sort((a, b) => a.localeCompare(b));
+const chefNames = () =>
+  [...new Set(state.chefs.filter((c) => !c.kind || c.kind === "adult").map((c) => c.name))].sort((a, b) => a.localeCompare(b));
+
+// ---------- who's coming ----------
+const KIND_ORDER = { adult: 0, kid: 1, dog: 2 };
+const people = () =>
+  [...state.chefs].sort((a, b) => (KIND_ORDER[a.kind || "adult"] - KIND_ORDER[b.kind || "adult"]) ||
+    (a.arrive || DAYS[0]).localeCompare(b.arrive || DAYS[0]) || a.name.localeCompare(b.name));
+const hereOn = (day) => people().filter((p) => (p.arrive || DAYS[0]) <= day && day <= (p.leave || DAYS.at(-1)));
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+function headcount(day) {
+  const here = hereOn(day);
+  const adults = here.filter((p) => (p.kind || "adult") === "adult").length;
+  const kids = here.filter((p) => p.kind === "kid").length;
+  const dogs = here.filter((p) => p.kind === "dog").map((p) => p.name);
+  const parts = [adults && plural(adults, "adult"), kids && plural(kids, "kid"), dogs.length && `🐶 ${dogs.join(", ")}`].filter(Boolean);
+  const arriving = here.filter((p) => p.arrive === day && day !== DAYS[0]).map((p) => p.name);
+  const leaving = people().filter((p) => p.leave === day && day !== DAYS.at(-1)).map((p) => p.name);
+  return `<div class="headcount">👥 ${parts.join(" · ") || "Nobody yet"}</div>` +
+    (arriving.length ? `<div class="headcount">🚗 Arriving: ${esc(arriving.join(", "))}</div>` : "") +
+    (leaving.length ? `<div class="headcount">👋 Leaving: ${esc(leaving.join(", "))}</div>` : "");
+}
+
+function renderRoster() {
+  const list = people();
+  const dayOpts = (sel) => DAYS.map((d) => `<option value="${d}" ${d === sel ? "selected" : ""}>${shortDay(d)}</option>`).join("");
+  const open = $("#roster")?.open;
+  $("#roster-wrap").innerHTML = `<details class="card roster" id="roster" ${open ? "open" : ""}>
+    <summary><b>👥 Who's coming</b> <span class="muted small">${list.length} · tap to edit</span></summary>
+    <div class="roster-rows">
+      <div class="roster-row roster-labels small muted"><span>Name</span><span></span><span>Arrives</span><span>Leaves</span><span></span></div>
+      ${list.map((p) => `<div class="roster-row" data-person="${p.id}">
+        <span class="pname">${esc(p.name)}</span>
+        <select data-field="kind">${["adult", "kid", "dog"].map((k) => `<option value="${k}" ${(p.kind || "adult") === k ? "selected" : ""}>${{ adult: "Adult", kid: "Kid", dog: "Dog" }[k]}</option>`).join("")}</select>
+        <select data-field="arrive">${dayOpts(p.arrive || DAYS[0])}</select>
+        <select data-field="leave">${dayOpts(p.leave || DAYS.at(-1))}</select>
+        <button class="x" title="Remove" data-remove-person>×</button>
+      </div>`).join("")}
+    </div>
+    <form id="add-person" class="row"><input name="name" placeholder="Add someone…" required /><button class="btn small">Add</button></form>
+  </details>`;
+  $("#roster-wrap").querySelectorAll("[data-person]").forEach((row) => {
+    const id = row.dataset.person;
+    row.querySelectorAll("select").forEach((s) => (s.onchange = () => store.update("chefs", id, { [s.dataset.field]: s.value })));
+    row.querySelector("[data-remove-person]").onclick = () => {
+      const p = state.chefs.find((c) => c.id === id);
+      if (confirm(`Remove ${p.name} from the list?`)) store.remove("chefs", id);
+    };
+  });
+  $("#add-person").onsubmit = async (e) => {
+    e.preventDefault();
+    const name = e.target.name.value.trim();
+    if (!name) return;
+    await store.set("chefs", name.toLowerCase().replace(/[^a-z0-9]+/g, "-"), { name, kind: "adult" });
+    e.target.reset();
+  };
+}
 
 async function addChef() {
   const name = (prompt("New chef's name:") || "").trim();
@@ -272,7 +330,7 @@ function renderDays() {
     const n = state.photos.length;
     const photo = n ? `has-photo ph-${(DAYS.indexOf(day) + 1) % n}` : "";
     return `<div class="card day ${day === todayIso ? "today" : ""}" id="day-${day}">
-      <div class="day-head ${photo}"><h2>${fmtDay(day)}</h2>${DAY_LABELS[day] ? `<div class="day-label">${esc(DAY_LABELS[day])}</div>` : ""}</div>
+      <div class="day-head ${photo}"><h2>${fmtDay(day)}</h2>${DAY_LABELS[day] ? `<div class="day-label">${esc(DAY_LABELS[day])}</div>` : ""}${headcount(day)}</div>
       ${slots}</div>`;
   }).join("");
 

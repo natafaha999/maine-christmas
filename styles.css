@@ -279,3 +279,36 @@ html { background: var(--bg); }
 .idea .pairing { margin-top: 2px; }
 .group-title { font-size: .85rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: 4px; }
 .section-head h2 { margin: 0; }
+
+
+/* ---------- festive seaside background ---------- */
+html { background: linear-gradient(180deg, #f7f3ec 0%, #eef4f1 55%, #e2eef0 100%) fixed; }
+#bg { opacity: .14; }
+#sea-pattern {
+  position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .16;
+  background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22260%22%20height%3D%22260%22%20viewBox%3D%220%200%20260%20260%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%231f5f4a%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%3E%3Cpolygon%20points%3D%2240.0%2C30.0%2043.8%2C39.7%2054.3%2C40.4%2046.2%2C47.0%2048.8%2C57.1%2040.0%2C51.5%2031.2%2C57.1%2033.8%2C47.0%2025.7%2C40.4%2036.2%2C39.7%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cg%20transform%3D%22translate%28175%2042%29%22%3E%3Cpath%20d%3D%22M0%2014%20L-13%20-4%20Q0%20-18%2013%20-4%20Z%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M0%2014%20L-6%20-11%20M0%2014%20L0%20-13%20M0%2014%20L6%20-11%22%2F%3E%3Cpath%20d%3D%22M-4%2014%20h8%22%2F%3E%3C%2Fg%3E%3Cg%20transform%3D%22translate%28110%20135%29%22%3E%3Ccircle%20cx%3D%220%22%20cy%3D%22-15%22%20r%3D%223.5%22%2F%3E%3Cpath%20d%3D%22M0%20-11%20V15%20M-8%20-5%20H8%20M-13%206%20Q-12%2016%200%2016%20Q12%2016%2013%206%20M-13%206%20l-3%203%20M13%206%20l3%203%22%2F%3E%3C%2Fg%3E%3Cline%20x1%3D%22216.0%22%20y1%3D%22140.0%22%20x2%3D%22234.0%22%20y2%3D%22140.0%22%2F%3E%3Cline%20x1%3D%22220.5%22%20y1%3D%22132.2%22%20x2%3D%22229.5%22%20y2%3D%22147.8%22%2F%3E%3Cline%20x1%3D%22229.5%22%20y1%3D%22132.2%22%20x2%3D%22220.5%22%20y2%3D%22147.8%22%2F%3E%3Cg%20transform%3D%22translate%2850%20205%29%22%3E%3Cpath%20d%3D%22M-12%200%20Q0%20-10%2012%200%20Q0%2010%20-12%200%20Z%20M12%200%20L19%20-6%20V6%20Z%22%20stroke-linejoin%3D%22round%22%2F%3E%3Ccircle%20cx%3D%22-6%22%20cy%3D%22-1.5%22%20r%3D%221%22%2F%3E%3C%2Fg%3E%3Cg%20transform%3D%22translate%28185%20212%29%22%3E%3Cpath%20d%3D%22M-7%2018%20L-4%20-8%20H4%20L7%2018%20Z%20M-6%204%20H6%20M-5%20-2%20H5%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M-5%20-8%20V-14%20H5%20V-8%20M-3%20-14%20L0%20-18%20L3%20-14%22%2F%3E%3Cpath%20d%3D%22M8%20-12%20l9%20-3%20M8%20-10%20l9%203%22%2F%3E%3C%2Fg%3E%3Cline%20x1%3D%22124.0%22%20y1%3D%2228.0%22%20x2%3D%22136.0%22%20y2%3D%2228.0%22%2F%3E%3Cline%20x1%3D%22127.0%22%20y1%3D%2222.8%22%20x2%3D%22133.0%22%20y2%3D%2233.2%22%2F%3E%3Cline%20x1%3D%22133.0%22%20y1%3D%2222.8%22%20x2%3D%22127.0%22%20y2%3D%2233.2%22%2F%3E%3Cline%20x1%3D%2215.0%22%20y1%3D%22125.0%22%20x2%3D%2225.0%22%20y2%3D%22125.0%22%2F%3E%3Cline%20x1%3D%2217.5%22%20y1%3D%22120.7%22%20x2%3D%2222.5%22%20y2%3D%22129.3%22%2F%3E%3Cline%20x1%3D%2222.5%22%20y1%3D%22120.7%22%20x2%3D%2217.5%22%20y2%3D%22129.3%22%2F%3E%3Cline%20x1%3D%22105.0%22%20y1%3D%22235.0%22%20x2%3D%22115.0%22%20y2%3D%22235.0%22%2F%3E%3Cline%20x1%3D%22107.5%22%20y1%3D%22230.7%22%20x2%3D%22112.5%22%20y2%3D%22239.3%22%2F%3E%3Cline%20x1%3D%22112.5%22%20y1%3D%22230.7%22%20x2%3D%22107.5%22%20y2%3D%22239.3%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") 0 0 / 260px 260px repeat;
+}
+#waves {
+  position: fixed; left: 0; right: 0; bottom: 0; height: 110px; z-index: -1; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%201200%20100%22%20preserveAspectRatio%3D%22none%22%3E%3Cpath%20d%3D%22M0%2040%20Q75%2015%20150%2040%20T300%2040%20T450%2040%20T600%2040%20T750%2040%20T900%2040%20T1050%2040%20T1200%2040%20V100%20H0Z%22%20fill%3D%22%232f7a8a%22%20fill-opacity%3D%22.16%22%2F%3E%3Cpath%20d%3D%22M0%2060%20Q75%2038%20150%2060%20T300%2060%20T450%2060%20T600%2060%20T750%2060%20T900%2060%20T1050%2060%20T1200%2060%20V100%20H0Z%22%20fill%3D%22%231b4d5c%22%20fill-opacity%3D%22.18%22%2F%3E%3C%2Fsvg%3E") 0 100% / 1200px 100% repeat-x;
+  animation: drift 40s linear infinite;
+}
+@keyframes drift { to { background-position: -1200px 100%; } }
+main { padding-bottom: 90px; }
+
+/* ---------- string of Christmas lights ---------- */
+.lights {
+  position: absolute; left: 0; right: 0; top: 0; height: 30px; pointer-events: none; overflow: hidden;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='30'%3E%3Cpath d='M0 3 Q40 19 80 3' fill='none' stroke='%23264035' stroke-width='1.5'/%3E%3C/svg%3E") 0 0 / 80px 30px repeat-x;
+}
+.bulb {
+  position: absolute; width: 8px; height: 12px; margin-left: -4px; border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%;
+  background: var(--c); box-shadow: 0 0 6px 2px var(--c); animation: twinkle 2.4s ease-in-out infinite;
+}
+.bulb::before { content: ""; position: absolute; top: -3px; left: 2px; width: 4px; height: 4px; background: #264035; border-radius: 1px; }
+@keyframes twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .45; box-shadow: 0 0 2px 0 var(--c); } }
+@media (prefers-reduced-motion: reduce) { .bulb, #waves { animation: none; } }
+.top { padding-top: 30px; position: sticky; }
+.lock .lights { z-index: 2; }
+.lock .lights { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='30'%3E%3Cpath d='M0 3 Q40 19 80 3' fill='none' stroke='%23c9d6d0' stroke-width='1.5'/%3E%3C/svg%3E"); }
+.lock .bulb::before { background: #c9d6d0; }

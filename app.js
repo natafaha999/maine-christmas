@@ -6,6 +6,25 @@ const $ = (sel, el = document) => el.querySelector(sel);
 const esc = (s = "") =>
   String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
+// ---------- Christmas lights ----------
+function hangLights() {
+  const colors = ["#e53935", "#fbc02d", "#43a047", "#1e88e5", "#ec407a"];
+  document.querySelectorAll(".lights").forEach((strip) => {
+    const w = strip.clientWidth || window.innerWidth;
+    let html = "";
+    let k = 0;
+    for (let x = 0; x < w + 80; x += 80) {
+      for (const [dx, y] of [[20, 10], [40, 12], [60, 10]]) { // points on the wire's curve
+        html += `<span class="bulb" style="left:${x + dx}px;top:${y}px;--c:${colors[k++ % colors.length]};animation-delay:-${(Math.random() * 2.4).toFixed(2)}s"></span>`;
+      }
+    }
+    strip.innerHTML = html;
+  });
+}
+hangLights();
+let lightsTimer;
+window.addEventListener("resize", () => { clearTimeout(lightsTimer); lightsTimer = setTimeout(hangLights, 200); });
+
 // ---------- password ----------
 function askPassword(message) {
   const lock = $("#lock");

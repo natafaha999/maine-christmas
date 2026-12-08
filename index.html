@@ -8,10 +8,22 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+  <div id="lock" class="lock" hidden>
+    <form id="lock-form" class="lock-card">
+      <div class="lock-emoji">🎄</div>
+      <h1>Christmas in Maine</h1>
+      <p class="muted">Enter the family password</p>
+      <input name="password" type="password" autocomplete="current-password" placeholder="Family password" required />
+      <button class="btn">Open</button>
+      <p id="lock-error" class="lock-error" role="alert"></p>
+      <p id="lock-preview" class="small muted" hidden>Preview mode: any password works until the shared database is connected.</p>
+    </form>
+  </div>
+
   <header class="top">
     <div class="title">
       <h1>Christmas in Maine</h1>
-      <p class="sub">Food plan · <span id="who"></span> <button class="link" id="change-name">change</button></p>
+      <p class="sub">Food plan · <span id="who"></span> <button class="link" id="change-name">change</button> · <button class="link" id="lock-out">lock</button></p>
     </div>
     <div id="mode-banner" class="banner" hidden>Preview mode: changes are saved on this device only.</div>
     <nav class="tabs" role="tablist">
@@ -22,6 +34,8 @@
   </header>
 
   <main>
+    <div id="photos" class="hero"></div>
+    <p id="photo-status" class="small muted"></p>
     <section id="tab-days" class="tab"></section>
 
     <section id="tab-shopping" class="tab" hidden>

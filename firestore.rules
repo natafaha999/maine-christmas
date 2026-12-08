@@ -1,10 +1,13 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Only the app (signed in anonymously) can read/write, and only these four lists.
-    match /{col}/{id} {
+    // Everything is stored under f/<family key>/. Only the one correct key is allowed.
+    // Get the real key from setup.html on the live site, paste it below IN THE FIREBASE CONSOLE,
+    // and never commit the real key to this public repository.
+    match /f/{key}/{col}/{id} {
       allow read, write: if request.auth != null
-        && col in ['meals', 'extras', 'checked', 'messages', 'chefs', 'slots', 'meta'];
+        && key == 'PASTE_FAMILY_KEY_HERE'
+        && col in ['meals', 'extras', 'checked', 'messages', 'chefs', 'slots', 'meta', 'photos'];
     }
   }
 }

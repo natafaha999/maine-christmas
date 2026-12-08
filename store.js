@@ -1,13 +1,28 @@
 // A tiny data layer with two back ends:
 //  - Firebase Firestore (shared by the whole family, live updates)
 //  - localStorage (preview mode, this browser only)
-// Both expose: ready, mode, subscribe(col, cb), add(col, doc), update(col, id, patch), remove(col, id)
+// Both expose: mode, subscribe(col, cb), add, update, remove, set, getSeedVersion, setSeedVersion
+//
+// PASSWORD PROTECTION
+// Everything lives under  f/<family key>/...  where the family key is a hash of the family password.
+// The Firestore rules (pasted into the Firebase console, NOT stored in this public repo) only allow
+// the one correct key, so without the password nobody can read or write anything.
 
 import { firebaseConfig } from "./firebase-config.js";
 
 const FB = "https://www.gstatic.com/firebasejs/10.12.2";
 
-async function firebaseStore() {
+// Turn the family password into the key used in the database path and the Firestore rules.
+// Must match setup.html.
+export async function familyKey(password) {
+  const norm = password.trim().toLowerCase();
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("maine-xmas:" + norm));
+  return [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 32);
+}
+
+export class WrongPassword extends Error {}
+
+async function firebaseStore(key) {
   const { initializeApp } = await import(`${FB}/firebase-app.js`);
   const { getAuth, signInAnonymously } = await import(`${FB}/firebase-auth.js`);
   const fs = await import(`${FB}/firebase-firestore.js`);
@@ -15,33 +30,41 @@ async function firebaseStore() {
   const app = initializeApp(firebaseConfig);
   await signInAnonymously(getAuth(app));
   const db = fs.getFirestore(app);
+  const col = (name) => fs.collection(db, "f", key, name);
+  const doc = (name, id) => fs.doc(db, "f", key, name, id);
+
+  // Check the password: the rules refuse every read under a wrong key.
+  try {
+    await fs.getDoc(doc("meta", "seed"));
+  } catch (err) {
+    if (err.code === "permission-denied") throw new WrongPassword();
+    throw err;
+  }
 
   return {
     mode: "firebase",
-    subscribe(col, cb) {
-      const q = fs.query(fs.collection(db, col), fs.orderBy("createdAt", "asc"));
-      return fs.onSnapshot(q, (snap) =>
-        cb(snap.docs.map((d) => ({ id: d.id, ...d.data() })))
-      );
+    subscribe(name, cb) {
+      const q = fs.query(col(name), fs.orderBy("createdAt", "asc"));
+      return fs.onSnapshot(q, (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }))));
     },
-    add(col, doc) {
-      return fs.addDoc(fs.collection(db, col), { ...doc, createdAt: Date.now() });
+    add(name, data) {
+      return fs.addDoc(col(name), { ...data, createdAt: Date.now() });
     },
-    update(col, id, patch) {
-      return fs.updateDoc(fs.doc(db, col, id), patch);
+    update(name, id, patch) {
+      return fs.updateDoc(doc(name, id), patch);
     },
-    remove(col, id) {
-      return fs.deleteDoc(fs.doc(db, col, id));
+    remove(name, id) {
+      return fs.deleteDoc(doc(name, id));
     },
-    set(col, id, doc) {
-      return fs.setDoc(fs.doc(db, col, id), { createdAt: Date.now(), ...doc }, { merge: true });
+    set(name, id, data) {
+      return fs.setDoc(doc(name, id), { createdAt: Date.now(), ...data }, { merge: true });
     },
     async getSeedVersion() {
-      const d = await fs.getDoc(fs.doc(db, "meta", "seed"));
+      const d = await fs.getDoc(doc("meta", "seed"));
       return d.exists() ? d.data().version : 0;
     },
     setSeedVersion(version) {
-      return fs.setDoc(fs.doc(db, "meta", "seed"), { version });
+      return fs.setDoc(doc("meta", "seed"), { version });
     },
   };
 }
@@ -105,13 +128,10 @@ export async function applySeeds(store, seeds) {
   }
 }
 
-export async function createStore() {
+export const isPreview = () => !firebaseConfig;
+
+// Throws WrongPassword if the key isn't accepted by the database.
+export async function createStore(key) {
   if (!firebaseConfig) return localStore();
-  try {
-    return await firebaseStore();
-  } catch (err) {
-    console.error("Firebase failed, falling back to preview mode", err);
-    alert("Couldn't connect to the shared database. Showing preview mode (this device only).");
-    return localStore();
-  }
+  return firebaseStore(key);
 }

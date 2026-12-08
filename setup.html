@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Set the family password</title>
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    main { max-width: 640px; }
+    pre { background: #1f2a2e; color: #e8f2ee; padding: 12px; border-radius: 8px; overflow-x: auto; font-size: .8rem; white-space: pre; }
+    ol li { margin-bottom: 8px; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="card">
+      <h1>Set the family password</h1>
+      <p class="muted">This page runs entirely in your browser. The password is never sent or saved anywhere.</p>
+      <form id="f" class="row wrap">
+        <input name="pw" type="text" placeholder="Choose a family password" required autocomplete="off" style="flex:1" />
+        <button class="btn">Make rules</button>
+      </form>
+      <p class="small muted">Capital letters and spaces at the ends don't matter. Pick something the family will remember but a stranger wouldn't guess, e.g. <i>lobster-sunday-2026</i>.</p>
+    </div>
+    <div class="card" id="out" hidden>
+      <h2>Paste this into Firebase</h2>
+      <ol>
+        <li>Open the <b>Firebase console → Firestore Database → Rules</b> tab.</li>
+        <li>Delete everything there, paste the rules below, and click <b>Publish</b>.</li>
+        <li>Share the password with the family (in person or by text).</li>
+      </ol>
+      <pre id="rules"></pre>
+      <button class="btn" id="copy">Copy rules</button>
+      <p class="small muted">Changing the password later gives the app a fresh, empty plan. Ask Claude to move the old one over if needed.</p>
+    </div>
+  </main>
+  <script type="module">
+    import { familyKey } from "./store.js";
+    const rules = (key) => `rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /f/{key}/{col}/{id} {
+      allow read, write: if request.auth != null
+        && key == '${key}'
+        && col in ['meals', 'extras', 'checked', 'messages', 'chefs', 'slots', 'meta', 'photos'];
+    }
+  }
+}`;
+    document.getElementById("f").onsubmit = async (e) => {
+      e.preventDefault();
+      document.getElementById("rules").textContent = rules(await familyKey(e.target.pw.value));
+      document.getElementById("out").hidden = false;
+    };
+    document.getElementById("copy").onclick = async (e) => {
+      await navigator.clipboard.writeText(document.getElementById("rules").textContent);
+      e.target.textContent = "Copied ✓";
+    };
+  </script>
+</body>
+</html>

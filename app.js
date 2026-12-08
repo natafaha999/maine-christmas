@@ -1,10 +1,61 @@
-import { createStore, applySeeds } from "./store.js";
+import { createStore, applySeeds, familyKey, isPreview, WrongPassword } from "./store.js";
 import { DAYS, DAY_LABELS, DAY_SLOTS, MEAL_SLOTS, SHOPPING_CATEGORIES } from "./firebase-config.js";
 import { SEEDS } from "./seed.js";
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const esc = (s = "") =>
   String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+// ---------- password ----------
+function askPassword(message) {
+  const lock = $("#lock");
+  lock.hidden = false;
+  $("#lock-preview").hidden = !isPreview();
+  $("#lock-error").textContent = message || "";
+  const f = $("#lock-form");
+  f.password.value = "";
+  f.password.focus();
+  return new Promise((resolve) => {
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      const pw = f.password.value;
+      if (!pw.trim()) return;
+      $("#lock-error").textContent = "Checking…";
+      resolve(await familyKey(pw));
+    };
+  });
+}
+
+async function unlock() {
+  let key = localStorage.getItem("xmas:key");
+  let message = "";
+  for (;;) {
+    if (!key) key = await askPassword(message);
+    try {
+      const store = await createStore(key);
+      localStorage.setItem("xmas:key", key);
+      $("#lock").hidden = true;
+      return store;
+    } catch (err) {
+      console.error(err);
+      if (err instanceof WrongPassword) {
+        message = "That password didn't work. Try again.";
+        localStorage.removeItem("xmas:key");
+        key = null;
+      } else {
+        message = "Couldn't reach the database. Check your connection and try again.";
+        key = null;
+      }
+    }
+  }
+}
+const store = await unlock();
+$("#lock-out").onclick = () => {
+  if (confirm("Lock the app on this device? You'll need the family password to get back in.")) {
+    localStorage.removeItem("xmas:key");
+    location.reload();
+  }
+};
 
 // ---------- who am I ----------
 function askName(force = false) {
@@ -55,13 +106,13 @@ const AISLES = [
 const guessAisle = (name) => (AISLES.find(([, re]) => re.test(name)) || ["Other"])[0];
 
 // ---------- state ----------
-const state = { meals: [], extras: [], checked: [], messages: [], chefs: [], slots: [] };
-const store = await createStore();
+const state = { meals: [], extras: [], checked: [], messages: [], chefs: [], slots: [], photos: [] };
 if (store.mode === "local") $("#mode-banner").hidden = false;
 await applySeeds(store, SEEDS);
 
 
 function render() {
+  renderPhotos();
   renderDays();
   renderShopping();
   renderChat();
@@ -78,6 +129,81 @@ function showTab(name) {
   localStorage.setItem("xmas:tab", name);
 }
 showTab(localStorage.getItem("xmas:tab") || "days");
+
+// ---------- photos ----------
+let photoIdx = 0;
+let photoTimer = null;
+
+function renderPhotos() {
+  const el = $("#photos");
+  const photos = state.photos;
+  if (!photos.length) {
+    el.className = "hero empty-hero";
+    el.innerHTML = `<div class="hero-empty"><div class="hero-emoji">🎄🦞🌊</div>
+      <p>Add some family photos!</p>
+      <label class="btn">📷 Add photos<input type="file" accept="image/*" multiple hidden data-upload /></label></div>`;
+  } else {
+    photoIdx = ((photoIdx % photos.length) + photos.length) % photos.length;
+    const p = photos[photoIdx];
+    el.className = "hero";
+    el.innerHTML = `
+      ${photos.map((ph, i) => `<img src="${ph.data}" alt="Family photo" class="${i === photoIdx ? "on" : ""}" />`).join("")}
+      <button class="hero-nav prev" aria-label="Previous photo">‹</button>
+      <button class="hero-nav next" aria-label="Next photo">›</button>
+      <div class="hero-bar">
+        <span class="hero-by">${p.by ? "📷 " + esc(p.by) : ""}</span>
+        <span class="hero-actions">
+          <label class="hero-btn">＋ Add<input type="file" accept="image/*" multiple hidden data-upload /></label>
+          <button class="hero-btn" data-delphoto="${p.id}">Remove</button>
+        </span>
+      </div>
+      <div class="dots">${photos.map((_, i) => `<span class="${i === photoIdx ? "on" : ""}"></span>`).join("")}</div>`;
+    el.querySelector(".prev").onclick = () => showPhoto(photoIdx - 1);
+    el.querySelector(".next").onclick = () => showPhoto(photoIdx + 1);
+    el.querySelector("[data-delphoto]").onclick = async () => {
+      if (confirm("Remove this photo for everyone?")) await store.remove("photos", p.id);
+    };
+  }
+  el.querySelector("[data-upload]").onchange = (e) => uploadPhotos([...e.target.files]);
+  clearInterval(photoTimer);
+  if (photos.length > 1) photoTimer = setInterval(() => showPhoto(photoIdx + 1), 7000);
+}
+
+function showPhoto(i) {
+  photoIdx = i;
+  renderPhotos();
+}
+
+// Shrink a photo so it fits comfortably in the database (each entry must stay under 1 MB).
+async function shrink(file) {
+  const img = await createImageBitmap(file);
+  for (const [max, q] of [[1400, 0.75], [1100, 0.7], [900, 0.65], [700, 0.6]]) {
+    const s = Math.min(1, max / Math.max(img.width, img.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(img.width * s);
+    c.height = Math.round(img.height * s);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    const data = c.toDataURL("image/jpeg", q);
+    if (data.length < 700_000) return data;
+  }
+  throw new Error("Photo too large");
+}
+
+async function uploadPhotos(files) {
+  const status = $("#photo-status");
+  for (const [i, f] of files.entries()) {
+    status.textContent = `Uploading photo ${i + 1} of ${files.length}…`;
+    try {
+      await store.add("photos", { data: await shrink(f), by: me });
+    } catch (err) {
+      console.error(err);
+      alert(`Couldn't add ${f.name}. ${store.mode === "local" ? "(Preview mode can only hold a few photos.)" : ""}`);
+    }
+  }
+  status.textContent = "";
+  photoIdx = state.photos.length - 1;
+  renderPhotos();
+}
 
 // ---------- chefs ----------
 const slotId = (day, slot) => `${day}_${slot}`;

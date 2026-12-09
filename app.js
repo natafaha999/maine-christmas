@@ -1,6 +1,6 @@
-import { createStore, applySeeds, familyKey, isPreview, WrongPassword } from "./store.js?v=202612082132";
-import { DAYS, DAY_LABELS, DAY_SLOTS, MEAL_SLOTS, SHOPPING_CATEGORIES } from "./firebase-config.js?v=202612082132";
-import { SEEDS } from "./seed.js?v=202612082132";
+import { createStore, applySeeds, familyKey, isPreview, WrongPassword } from "./store.js?v=202612090226";
+import { DAYS, DAY_LABELS, DAY_SLOTS, MEAL_SLOTS, SHOPPING_CATEGORIES } from "./firebase-config.js?v=202612090226";
+import { SEEDS } from "./seed.js?v=202612090226";
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const esc = (s = "") =>

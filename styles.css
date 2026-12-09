@@ -341,3 +341,16 @@ dialog label.buy-check { flex-direction: row; align-items: center; align-self: f
 .slot.activities .dish { background: #fff; }
 #photo-dupes:empty, #photo-status:empty { display: none; }
 #photo-dupes { background: #fff6d6; border-radius: 8px; padding: 6px 10px; margin: 8px 0 0; }
+
+/* Candy-cane banner along the top of every box, with red and green outlines taking turns */
+.card { position: relative; overflow: hidden; padding-top: 20px; border: 1.5px solid var(--red); }
+.card:nth-child(even) { border-color: var(--green); }
+.card::before {
+  content: ""; position: absolute; top: 0; left: 0; right: 0; height: 6px; z-index: 2; pointer-events: none;
+  background: repeating-linear-gradient(-45deg,
+    var(--red) 0 6px, #fff 6px 9px, var(--green) 9px 15px, #fff 15px 18px);
+}
+.card.empty, .card.filter-note { padding-top: 14px; border-color: var(--line); }
+.card.empty::before, .card.filter-note::before { display: none; }
+.card.day { padding-top: 0; }
+.card.day .day-head { padding-top: 20px; }

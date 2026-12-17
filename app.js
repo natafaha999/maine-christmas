@@ -1,6 +1,6 @@
-import { createStore, applySeeds, familyKey, isPreview, WrongPassword } from "./store.js?v=202612090226";
-import { DAYS, DAY_LABELS, DAY_SLOTS, MEAL_SLOTS, SHOPPING_CATEGORIES } from "./firebase-config.js?v=202612090226";
-import { SEEDS } from "./seed.js?v=202612090226";
+import { createStore, applySeeds, familyKey, isPreview, WrongPassword } from "./store.js?v=202612172032";
+import { DAYS, DAY_LABELS, DAY_SLOTS, MEAL_SLOTS, SHOPPING_CATEGORIES } from "./firebase-config.js?v=202612172032";
+import { SEEDS } from "./seed.js?v=202612172032";
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const esc = (s = "") =>
@@ -110,6 +110,62 @@ export function parseIngredient(line) {
   const qty = m ? m[1].trim() : "";
   const name = (m ? m[2] : t).trim();
   return { qty, name, key: name.toLowerCase().replace(/\s+/g, " ") };
+}
+
+// ---------- recipes ----------
+// Pull the shopping ingredients out of a pasted recipe. Uses the part under an "Ingredients" heading
+// when there is one; otherwise any line that starts with an amount or a bullet.
+const STEP_HEAD = /^(?:instructions|directions|method|steps|preparation|how to make( it)?|to make)\b/i;
+const ING_HEAD = /^ingredients?\b/i;
+const FRAC = { "½": 0.5, "¼": 0.25, "¾": 0.75, "⅓": 1 / 3, "⅔": 2 / 3, "⅛": 0.125 };
+export function recipeIngredients(text) {
+  const lines = String(text || "").split(/\r?\n/).map((l) => l.trim());
+  const start = lines.findIndex((l) => ING_HEAD.test(l.replace(/[:#*]/g, "").trim()));
+  let picked;
+  if (start >= 0) {
+    picked = [];
+    for (const l of lines.slice(start + 1)) {
+      if (STEP_HEAD.test(l.replace(/[:#*]/g, "").trim())) break;
+      picked.push(l);
+    }
+  } else {
+    picked = lines.filter((l) => /^([-*•]|[\d½¼¾⅓⅔⅛])/.test(l) && !/^\d+[.)]\s/.test(l) && !/^\d+\s*°/.test(l));
+  }
+  return picked
+    .map((l) => l.replace(/^[-*•]\s*/, "").trim())
+    .filter((l) => l && !/:$/.test(l) && l.length < 120 && !/^\d+[.)]\s/.test(l)) // skip "For the frosting:" and numbered steps
+    .map((l) => l
+      .replace(/\([^)]*\)/g, " ")                                         // "(2 sticks)"
+      .replace(/,\s*(?:softened|melted|chopped|diced|minced|sifted|divided|at room temp.*|room temp.*|finely.*|roughly.*|plus more.*|for .*|to taste|optional|packed|lightly.*|beaten|cold|cubed|crushed|halved|zested|juiced|peeled.*|cut .*|sliced.*)$/i, "")
+      .replace(/\s+/g, " ").trim())
+    .filter(Boolean);
+}
+const toNum = (t) => {
+  let n = 0;
+  for (const part of t.trim().split(/\s+/)) {
+    if (FRAC[part]) n += FRAC[part];
+    else if (/^\d+\/\d+$/.test(part)) { const [a, b] = part.split("/"); n += a / b; }
+    else if (/^\d+[½¼¾⅓⅔⅛]$/.test(part)) n += +part.slice(0, -1) + FRAC[part.slice(-1)];
+    else n += +part;
+  }
+  return n;
+};
+const fmtNum = (n) => {
+  const whole = Math.floor(n + 1e-9), rest = n - whole;
+  const pick = [[0, ""], [0.125, "⅛"], [0.25, "¼"], [1 / 3, "⅓"], [0.5, "½"], [2 / 3, "⅔"], [0.75, "¾"], [1, ""]]
+    .reduce((a, b) => (Math.abs(b[0] - rest) < Math.abs(a[0] - rest) ? b : a));
+  const w = whole + (pick[0] === 1 ? 1 : 0);
+  return (w ? String(w) : "") + pick[1] || "0";
+};
+// "1 ½ cups flour" x2 -> "3 cups flour"
+export function scaleLine(line, k) {
+  if (k === 1) return line;
+  const out = line.replace(/^((?:\d+\s+)?(?:\d+\/\d+|\d+[½¼¾⅓⅔⅛]?|[½¼¾⅓⅔⅛])(?:\s*[-–]\s*(?:\d+\/\d+|\d+|[½¼¾⅓⅔⅛]))?)(?=\s|$|[a-z])/i, (m) =>
+    m.split(/\s*[-–]\s*/).map((x) => fmtNum(toNum(x) * k)).join("–"));
+  // "2 cup butter" -> "2 cups butter"
+  const lead = out.match(/^\S+/)[0];
+  if (toNum(lead.split("–").pop()) <= 1) return out;
+  return out.replace(/^(\S+\s+)(cup|teaspoon|tablespoon|pound|ounce|stick|can|egg|clove|package|bag|jar|pint|quart|lemon|lime|orange)\b(?!s)/i, "$1$2s");
 }
 
 const AISLES = [
@@ -446,6 +502,7 @@ function dishMeta(d, chef = "") {
     d.slot === "Wine" && [d.vintage, d.wineType, d.bottles && plur(+d.bottles, "bottle"), d.value && `≈ $${d.value} ea${d.valueEst ? " (est.)" : ""}`].filter(Boolean).join(" · "),
     d.cook && d.cook !== chef && "🙋 " + esc(d.cook),
     d.slot === "Wine" && d.buy && "🛒 to buy",
+    (d.recipe || d.recipePhoto || d.recipeUrl) && "📖 recipe",
     d.slot !== "Wine" && ings && `🛒 ${plur(ings, "item")}`,
     d.notes && esc(d.notes),
   ].filter(Boolean).join(" · ");
@@ -813,12 +870,20 @@ function openDish(meal) {
     $("#day-field").firstChild.textContent = "Day";
   }
   $("#ingredients-field").hidden = wine || supply || activity;
+  $("#recipe-field").hidden = wine || supply || activity;
+  form.recipe.value = meal.recipe || "";
+  form.recipeUrl.value = meal.recipeUrl || "";
+  form.batches.value = "1";
+  recipePhoto = meal.recipePhoto || "";
+  showRecipePhoto();
+  $("#recipe-pull-note").hidden = true;
+  $("#recipe-read").hidden = !(meal.recipe || meal.recipePhoto);
   $("#cook-field").hidden = activity;
   $("#cook-label").textContent = wine ? "Who's bringing it" : supply ? "Who's getting it" : "Who's making / bringing it";
   $("#cook-hint").hidden = special;
   form.cook.value = meal.id ? meal.cook || (special ? "" : chefOf(meal.day, meal.slot)) : special ? "" : chefOf(meal.day, meal.slot);
   $("#chef-list").innerHTML = chefNames().map((n) => `<option value="${esc(n)}">`).join("");
-  form.notes.placeholder = wine ? "e.g. for the prime rib" : activity ? "e.g. book ahead, bring skates, $12 each" : "e.g. gluten-free, recipe link…";
+  form.notes.placeholder = wine ? "e.g. for the prime rib" : activity ? "e.g. book ahead, bring skates, $12 each" : "e.g. gluten-free, make the day before";
   form.notes.value = meal.notes || "";
   form.ingredients.value = (meal.ingredients || []).map((i) => (i.qty ? `${i.qty} ${i.name}` : i.name)).join("\n");
   $("#dish-delete").hidden = !meal.id;
@@ -828,6 +893,69 @@ function openDish(meal) {
 form.dish.addEventListener("input", updatePriceHint);
 form.wineType.addEventListener("change", updatePriceHint);
 form.value.addEventListener("input", updatePriceHint);
+
+let recipePhoto = "";
+function showRecipePhoto() {
+  $("#recipe-photo-preview").hidden = !recipePhoto;
+  $("#recipe-photo-remove").hidden = !recipePhoto;
+  if (recipePhoto) $("#recipe-photo-preview").src = recipePhoto;
+}
+$("#recipe-photo-input").onchange = async (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  try { recipePhoto = await shrink(f, 1100); } catch { alert("That photo is too big. Try a closer crop."); }
+  showRecipePhoto();
+  e.target.value = "";
+};
+$("#recipe-photo-remove").onclick = () => { recipePhoto = ""; showRecipePhoto(); };
+
+// Copy the recipe's ingredients into "Ingredients to buy", scaled by batches, skipping ones already there.
+$("#recipe-pull").onclick = () => {
+  const note = $("#recipe-pull-note");
+  const found = recipeIngredients(form.recipe.value);
+  note.hidden = false;
+  if (!found.length) {
+    note.textContent = form.recipe.value.trim()
+      ? "Couldn't spot the ingredients. Put them under a line that says \"Ingredients\", one per line."
+      : "Paste the recipe in the box above first.";
+    return;
+  }
+  const k = +form.batches.value || 1;
+  const have = new Set(form.ingredients.value.split("\n").map(parseIngredient).filter(Boolean).map((i) => i.key));
+  const add = found.map((l) => scaleLine(l, k)).filter((l) => { const p = parseIngredient(l); return p && !have.has(p.key); });
+  form.ingredients.value = [form.ingredients.value.trim(), ...add].filter(Boolean).join("\n");
+  note.textContent = add.length
+    ? `Added ${plur(add.length, "ingredient")}${k !== 1 ? ` (×${fmtNum(k)} batches)` : ""}. Delete any you already have (salt, flour…) before saving.`
+    : "Those ingredients are already in the list.";
+  form.ingredients.scrollIntoView({ block: "nearest", behavior: "smooth" });
+};
+
+// A clean, big-text view of the recipe for cooking from.
+const recipeDlg = $("#recipe-dialog");
+function openRecipe(meal) {
+  $("#recipe-title").textContent = meal.dish || "Recipe";
+  $("#recipe-by").textContent = [meal.cook && `${meal.cook}'s`, meal.slot === "Sweets" ? "sweets" : meal.slot && meal.slot.toLowerCase(),
+    meal.day && "· " + fmtDay(meal.day)].filter(Boolean).join(" ");
+  const img = $("#recipe-photo-big");
+  img.hidden = !meal.recipePhoto;
+  if (meal.recipePhoto) img.src = meal.recipePhoto;
+  const lines = String(meal.recipe || "").split(/\r?\n/);
+  $("#recipe-body").innerHTML = lines.map((l) => {
+    const t = l.trim();
+    if (!t) return "";
+    const plain = t.replace(/[:#*]/g, "").trim();
+    if (ING_HEAD.test(plain) || STEP_HEAD.test(plain) || (/:$/.test(t) && t.length < 50)) return `<h4>${esc(t.replace(/^#+\s*/, ""))}</h4>`;
+    return `<p>${esc(t)}</p>`;
+  }).join("");
+  const link = $("#recipe-link");
+  const safe = /^https?:\/\//i.test(meal.recipeUrl || "") ? meal.recipeUrl : "";
+  link.hidden = !safe;
+  link.innerHTML = safe ? `<a href="${esc(safe)}" target="_blank" rel="noopener">Open the original recipe ↗</a>` : "";
+  recipeDlg.showModal();
+}
+$("#recipe-close").onclick = () => recipeDlg.close();
+$("#recipe-read").onclick = () => openRecipe({ ...editing, dish: form.dish.value, cook: form.cook.value, recipe: form.recipe.value,
+  recipePhoto, recipeUrl: form.recipeUrl.value.trim() });
 
 let labelData = "";
 function showLabel() {
@@ -869,6 +997,8 @@ form.onsubmit = async (e) => {
       vintage: form.vintage.value.trim(), label: labelData,
       value: typed || String(priceGuess(data.dish, form.wineType.value).price), valueEst: !typed });
   }
+  if (!wine && editing.slot !== "Snacks" && editing.slot !== "Activity")
+    Object.assign(data, { recipe: form.recipe.value.trim(), recipeUrl: form.recipeUrl.value.trim(), recipePhoto });
   if (COURSES[editing.slot]) data.course = form.course.value;
   if (editing.slot === "Activity") Object.assign(data, { ingredients: [], time: form.time.value.trim(), where: form.whereAct.value.trim(), going: form.going.value.trim() });
   if (editing.slot === "Snacks") Object.assign(data, { ingredients: [], supplyKind: form.supplyKind.value, where: form.where.value.trim(), buy: form.supplyBuy.checked });

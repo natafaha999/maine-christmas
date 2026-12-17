@@ -354,3 +354,16 @@ dialog label.buy-check { flex-direction: row; align-items: center; align-self: f
 .card.empty::before, .card.filter-note::before { display: none; }
 .card.day { padding-top: 0; }
 .card.day .day-head { padding-top: 20px; }
+
+/* Recipes */
+.recipe-field { display: flex; flex-direction: column; gap: 8px; background: #fbf6ec; border: 1px solid #eadfc6; border-radius: 10px; padding: 10px; }
+.recipe-field textarea { font-size: .9rem; }
+dialog label.inline-label { font-weight: 600; }
+.pull-row { align-items: flex-end; }
+.pull-row .inline-label { flex-direction: row; align-items: center; gap: 6px; }
+.recipe-dialog { width: min(640px, 96vw); max-height: 92vh; }
+.recipe-dialog h3 { margin: 0; }
+#recipe-body { font-size: 1.1rem; line-height: 1.5; }
+#recipe-body h4 { color: var(--green); margin: 14px 0 4px; text-transform: uppercase; letter-spacing: .04em; font-size: .9rem; }
+#recipe-body p { margin: 0 0 6px; }
+#recipe-photo-big { width: 100%; border-radius: 8px; margin: 6px 0 10px; }

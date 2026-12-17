@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Christmas in Maine — Food Plan</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>" />
-  <link rel="stylesheet" href="styles.css?v=202612090226" />
+  <link rel="stylesheet" href="styles.css?v=202612172032" />
 </head>
 <body>
   <div id="bg" aria-hidden="true"></div>
@@ -136,6 +136,17 @@
     </div>
   </dialog>
 
+  <dialog id="recipe-dialog" class="recipe-dialog">
+    <div class="row between">
+      <h3 id="recipe-title">Recipe</h3>
+      <button type="button" class="btn ghost small" id="recipe-close">Close</button>
+    </div>
+    <p id="recipe-by" class="muted small"></p>
+    <img id="recipe-photo-big" alt="Recipe photo" hidden />
+    <div id="recipe-body"></div>
+    <p id="recipe-link" class="small" hidden></p>
+  </dialog>
+
   <dialog id="dish-dialog">
     <form method="dialog" id="dish-form">
       <h3 id="dish-dialog-title">Add a dish</h3>
@@ -171,10 +182,30 @@
       </div>
       <label id="cook-field"><span id="cook-label">Who's making / bringing it</span> <span class="muted small" id="cook-hint">(defaults to the meal's chef)</span><input name="cook" list="chef-list" placeholder="e.g. Aunt Lynn" /></label>
       <datalist id="chef-list"></datalist>
+      <div id="recipe-field" class="recipe-field">
+        <div class="row between">
+          <b>📖 Recipe</b>
+          <button type="button" class="link small" id="recipe-read" hidden>Open to cook from</button>
+        </div>
+        <textarea name="recipe" rows="7" placeholder="Paste or type the whole recipe here: ingredients and steps.&#10;&#10;Ingredients&#10;2 ¾ cups flour&#10;1 cup butter, softened&#10;…&#10;&#10;Steps&#10;1. Heat oven to 375°F…"></textarea>
+        <label class="inline-label">Recipe link <span class="muted small">(optional)</span><input name="recipeUrl" type="url" inputmode="url" placeholder="https://…" /></label>
+        <div class="row wrap">
+          <label class="btn ghost small">📷 Photo of the recipe<input type="file" accept="image/*" hidden id="recipe-photo-input" /></label>
+          <button type="button" class="link small" id="recipe-photo-remove" hidden>remove photo</button>
+        </div>
+        <img id="recipe-photo-preview" class="label-preview" alt="Recipe photo" hidden />
+        <div class="row wrap pull-row">
+          <label class="inline-label">Batches
+            <select name="batches"><option value="0.5">½</option><option value="1" selected>1</option><option value="1.5">1½</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select>
+          </label>
+          <button type="button" class="btn small" id="recipe-pull">🛒 Add recipe ingredients to the list below</button>
+        </div>
+        <p id="recipe-pull-note" class="small muted" hidden></p>
+      </div>
       <label id="ingredients-field">Ingredients to buy <span class="muted small">(one per line, e.g. "2 lb butter")</span>
         <textarea name="ingredients" rows="6" placeholder="3 lb lobster meat&#10;1 qt heavy cream&#10;oyster crackers"></textarea>
       </label>
-      <label>Notes<input name="notes" placeholder="e.g. gluten-free, recipe link…" /></label>
+      <label>Notes<input name="notes" placeholder="e.g. gluten-free, make the day before" /></label>
       <div class="row between">
         <button type="button" class="btn danger" id="dish-delete" hidden>Delete</button>
         <span class="row">
@@ -185,6 +216,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="app.js?v=202612090226"></script>
+  <script type="module" src="app.js?v=202612172032"></script>
 </body>
 </html>

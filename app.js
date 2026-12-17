@@ -1,6 +1,6 @@
-import { createStore, applySeeds, familyKey, isPreview, WrongPassword } from "./store.js?v=202612172050";
-import { DAYS, DAY_LABELS, DAY_SLOTS, MEAL_SLOTS, SHOPPING_CATEGORIES } from "./firebase-config.js?v=202612172050";
-import { SEEDS } from "./seed.js?v=202612172050";
+import { createStore, applySeeds, familyKey, isPreview, WrongPassword } from "./store.js?v=202612172227";
+import { DAYS, DAY_LABELS, DAY_SLOTS, MEAL_SLOTS, SHOPPING_CATEGORIES } from "./firebase-config.js?v=202612172227";
+import { SEEDS } from "./seed.js?v=202612172227";
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const esc = (s = "") =>
@@ -1067,7 +1067,8 @@ form.onsubmit = async (e) => {
     const typed = form.value.value;
     Object.assign(data, { wineType: form.wineType.value, bottles: form.bottles.value, buy: form.buy.checked,
       vintage: form.vintage.value.trim(), label: labelData,
-      value: typed || String(priceGuess(data.dish, form.wineType.value).price), valueEst: !typed });
+      value: typed || (editing.valueEst && editing.value && editing.dish === data.dish ? editing.value // keep an earlier estimate
+        : String(priceGuess(data.dish, form.wineType.value).price)), valueEst: !typed });
   }
   if (!wine && editing.slot !== "Snacks" && editing.slot !== "Activity")
     Object.assign(data, { recipe: form.recipe.value.trim(), recipeUrl: form.recipeUrl.value.trim(), recipePhoto });

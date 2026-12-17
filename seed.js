@@ -84,4 +84,26 @@ const BATCH_6 = {
   ],
 };
 
-export const SEEDS = [BATCH_1, BATCH_2, BATCH_3, BATCH_4, BATCH_5, BATCH_6];
+// Natasha's bottles from the label photos. Values are rough retail estimates per bottle.
+const wine = (id, dish, wineType, vintage, value, day, notes, extra = {}) =>
+  ({ id: "wine-" + id, slot: "Wine", dish, wineType, vintage, value: String(value), valueEst: true, bottles: "1", buy: false,
+     cook: "Natasha", day, notes, label: `labels/${id}.jpg`, ingredients: [], ...extra });
+const BATCH_7 = {
+  meals: [
+    wine("rodet-cremant", "Antonin Rodet Crémant de Bourgogne Brut", "Sparkling", "NV", 20, "2026-12-20", "Bubbles with the oysters"),
+    wine("pouilly-fume", "Le Chant de la Vigne Pouilly-Fumé", "White", "", 30, "2026-12-20", "Oysters and sashimi"),
+    wine("grgich-fume", "Grgich Hills Fumé Blanc, Napa", "White", "2022", 35, "2026-12-20", "Lobster and sashimi"),
+    wine("kim-crawford-pg", "Kim Crawford Pinot Grigio", "White", "2024", 14, "", "Easy sipper; fine with the cheese platter or pierogi"),
+    wine("green-red-zin", "Green & Red Chiles Canyon Zinfandel, Napa", "Red", "2023", 32, "2026-12-23", "Great with the kielbasa"),
+    wine("jean-xxii-cdp", "Jean XXII Réserve Châteauneuf-du-Pape", "Red", "2023", 40, "2026-12-25", "With the prime rib"),
+    wine("abelyce-stemilion", "Château Abelyce Saint-Émilion Grand Cru (1.5 L magnum)", "Red", "2019", 70, "2026-12-25",
+      "Magnum (2 bottles' worth) for the prime rib crowd; decant an hour ahead"),
+    wine("verrazzano-chianti", "Castello di Verrazzano Chianti Classico Riserva", "Red", "2014", 40, "",
+      "Mature (2014): drink this trip. Pasta, red sauce or the prime rib"),
+    wine("nucerro-rioja", "Nucerro Rioja Reserva", "Red", "2020", 22, "", "Crowd-pleaser; roasts, cheese, any night"),
+    wine("museum-cigales", "Museum Reserva, Cigales", "Red", "2020", 22, "", "Tempranillo; roasts and hard cheeses"),
+    wine("the-franc", "Cosentino The Franc Cabernet Franc, Lodi", "Red", "2024", 22, "", "Medium-bodied; any night, nice with kielbasa"),
+  ],
+};
+
+export const SEEDS = [BATCH_1, BATCH_2, BATCH_3, BATCH_4, BATCH_5, BATCH_6, BATCH_7];

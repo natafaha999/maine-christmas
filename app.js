@@ -1,6 +1,6 @@
-import { createStore, applySeeds, familyKey, isPreview, WrongPassword } from "./store.js?v=202612172032";
-import { DAYS, DAY_LABELS, DAY_SLOTS, MEAL_SLOTS, SHOPPING_CATEGORIES } from "./firebase-config.js?v=202612172032";
-import { SEEDS } from "./seed.js?v=202612172032";
+import { createStore, applySeeds, familyKey, isPreview, WrongPassword } from "./store.js?v=202612172050";
+import { DAYS, DAY_LABELS, DAY_SLOTS, MEAL_SLOTS, SHOPPING_CATEGORIES } from "./firebase-config.js?v=202612172050";
+import { SEEDS } from "./seed.js?v=202612172050";
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const esc = (s = "") =>
@@ -166,6 +166,78 @@ export function scaleLine(line, k) {
   const lead = out.match(/^\S+/)[0];
   if (toNum(lead.split("–").pop()) <= 1) return out;
   return out.replace(/^(\S+\s+)(cup|teaspoon|tablespoon|pound|ounce|stick|can|egg|clove|package|bag|jar|pint|quart|lemon|lime|orange)\b(?!s)/i, "$1$2s");
+}
+
+// ---------- combining the same ingredient across recipes ----------
+// "2 large eggs" + "1 egg" + "2 egg yolks" -> 5 eggs; "1 cup butter" + "1 stick unsalted butter" -> 3 sticks.
+const DESCRIPTORS = /\b(?:unsalted|salted|large|extra[- ]large|medium|small|jumbo|fresh|freshly|softened|melted|cold|chilled|room[- ]temperature|at|granulated|white|pure|all[- ]purpose|organic|good[- ]quality|whole|of)\b/gi;
+const SAME_AS = [
+  [/^eggs?(?: yolks?| whites?)?$|^egg (?:yolks?|whites?)$|^yolks?$/, "eggs"],
+  [/^butter(?: sticks?)?$/, "butter"],
+  [/^(?:cane )?sugar$/, "sugar"],
+  [/^(?:confectioners'?|powdered|icing) sugar$/, "powdered sugar"],
+  [/^(?:light |dark )?brown sugar$/, "brown sugar"],
+  [/^flour$/, "flour"],
+  [/^vanilla(?: extract)?$/, "vanilla extract"],
+  [/^(?:semi[- ]?sweet )?chocolate chips$/, "chocolate chips"],
+  [/^heavy (?:whipping )?cream$|^whipping cream$/, "heavy cream"],
+  [/^kosher salt$|^sea salt$|^table salt$|^salt$/, "salt"],
+];
+export function canonName(name) {
+  let n = String(name).toLowerCase().replace(/\([^)]*\)/g, " ").replace(/,.*$/, "");
+  const stripped = n.replace(DESCRIPTORS, " ").replace(/\s+/g, " ").trim();
+  if (stripped) n = stripped; else n = n.trim();
+  for (const [re, to] of SAME_AS) if (re.test(n)) return to;
+  // plural -> singular for the key only ("lemons" and "lemon" are the same thing)
+  return n.replace(/(?<![su])s$/, "").replace(/ies$/, "y");
+}
+const VOL = { tsp: 1, teaspoon: 1, tbsp: 3, tablespoon: 3, tbs: 3, cup: 48, c: 48, pint: 96, pt: 96, quart: 192, qt: 192, gallon: 768, gal: 768 };
+const WT = { oz: 1, ounce: 1, lb: 16, pound: 16, g: 0.035274, kg: 35.274 };
+const PER_CUP_OZ = { flour: 4.25, sugar: 7, "brown sugar": 7.5, "powdered sugar": 4, "chocolate chips": 6 };
+function parseQty(q) {
+  const m = String(q || "").trim().match(/^((?:\d+\s+)?(?:\d+\/\d+|\d+(?:\.\d+)?[½¼¾⅓⅔⅛]?|[½¼¾⅓⅔⅛]))(?:\s*[-–]\s*((?:\d+\s+)?(?:\d+\/\d+|\d+(?:\.\d+)?|[½¼¾⅓⅔⅛])))?\s*([a-z.]*)/i);
+  if (!m) return null;
+  const n = toNum(m[2] || m[1]); // a range like 2-3: shop for the larger
+  if (!isFinite(n)) return null;
+  const u = m[3].toLowerCase().replace(/\.$/, "").replace(/(box|inch|bunch)es$/, "$1").replace(/(?<!s)s$/, "");
+  const unit = u === "doz" || u === "dozen" ? "dozen" : u;
+  if (!unit) return { n, fam: "count" };
+  if (unit === "dozen") return { n: n * 12, fam: "count" };
+  if (VOL[unit]) return { n: n * VOL[unit], fam: "vol" };
+  if (WT[unit]) return { n: n * WT[unit], fam: "wt" };
+  if (unit === "stick") return { n, fam: "stick" };
+  return { n, fam: "unit:" + unit };
+}
+const plu = (n, w) => `${fmtNum(n)} ${w}${n > 1 && !/s$/.test(w) ? (/(?:x|ch|sh)$/.test(w) ? "es" : "s") : ""}`;
+function fmtVol(tsp) {
+  if (tsp >= 12) return plu(Math.round((tsp / 48) * 4) / 4 || 0.25, "cup");
+  if (tsp >= 3) return plu(Math.round((tsp / 3) * 2) / 2, "tbsp").replace(/tbsps$/, "tbsp");
+  return plu(tsp, "tsp").replace(/tsps$/, "tsp");
+}
+const fmtWt = (oz) => (oz >= 16 ? `${fmtNum(Math.round((oz / 16) * 4) / 4)} lb` : `${fmtNum(Math.round(oz * 4) / 4)} oz`);
+// Adds up a list of quantity strings for one ingredient. Returns e.g. "5 eggs" or "3 cups (≈ 1¼ lb)",
+// or "" when nothing could be added up (then the per-dish amounts are shown instead).
+export function totalQty(canon, qtys) {
+  const fams = {};
+  let unknown = 0;
+  for (const q of qtys) {
+    if (!q) continue;
+    const p = parseQty(q);
+    if (!p) { unknown++; continue; }
+    let { n, fam } = p;
+    if (canon === "butter" && fam === "vol") { n /= 24; fam = "stick"; }      // 1 stick = ½ cup
+    if (canon === "butter" && fam === "wt") { n /= 4; fam = "stick"; }       // 1 stick = 4 oz
+    if (canon === "butter" && fam === "count") fam = "stick";
+    fams[fam] = (fams[fam] || 0) + n;
+  }
+  const parts = Object.entries(fams).map(([fam, n]) => {
+    if (fam === "stick") return `${plu(n, "stick")}${n >= 2 ? ` (${fmtWt(n * 4)})` : ""}`;
+    if (fam === "vol") return fmtVol(n) + (PER_CUP_OZ[canon] && n >= 24 ? ` (≈ ${fmtWt((n / 48) * PER_CUP_OZ[canon])})` : "");
+    if (fam === "wt") return fmtWt(n);
+    if (fam === "count") return canon === "eggs" ? `${plu(n, "egg")}${n >= 12 ? ` (buy ${fmtNum(Math.ceil(n / 12))} dozen)` : ""}` : fmtNum(n);
+    return plu(n, fam.slice(5));
+  });
+  return parts.join(" + ") + (unknown && parts.length ? " + a bit more" : "");
 }
 
 const AISLES = [
@@ -1041,14 +1113,24 @@ function shoppingItems() {
     const section = meal.slot === "Wine" || meal.slot === "Snacks" ? "extra" : "meals";
     for (const ing of ings) {
       if (!ing || !ing.name) continue;
-      const name = ing.name.toLowerCase().replace(/\s+/g, " ");
-      const key = (section === "meals" ? "ing:" : "add:") + name;
-      if (!byKey.has(key)) byKey.set(key, { key, section, name: ing.name, uses: [], category: ing.category || guessAisle(ing.name) });
-      byKey.get(key).uses.push({ qty: ing.qty, dish: ing.label || meal.dish, day: meal.slot === "Snacks" ? "" : meal.day });
+      const raw = ing.name.toLowerCase().replace(/\s+/g, " ");
+      const canon = section === "meals" ? canonName(ing.name) : raw;
+      const prefix = section === "meals" ? "ing:" : "add:";
+      const key = prefix + canon;
+      if (!byKey.has(key)) byKey.set(key, { key, oldKeys: new Set(), section, canon,
+        name: section === "meals" && SAME_AS.some(([, to]) => to === canon) ? canon : ing.name, uses: [],
+        category: ing.category || guessAisle(canon) });
+      const item = byKey.get(key);
+      item.oldKeys.add(prefix + raw); // ticks saved before ingredients were combined
+      item.uses.push({ qty: ing.qty, dish: ing.label || meal.dish, day: meal.slot === "Snacks" ? "" : meal.day, as: raw !== canon ? ing.name : "" });
     }
   }
   const checked = new Set(state.checked.map((c) => c.key));
-  const items = [...byKey.values()].map((i) => ({ ...i, done: checked.has(i.key) }));
+  const items = [...byKey.values()].map((i) => {
+    const keys = [i.key, ...i.oldKeys];
+    return { ...i, keys, done: keys.some((k) => checked.has(k)),
+      total: i.section === "meals" ? totalQty(i.canon, i.uses.map((u) => u.qty)) : "" };
+  });
   for (const x of state.extras) {
     items.push({ key: "extra:" + x.id, section: "extra", extraId: x.id, name: x.name, category: x.category || guessAisle(x.name),
       uses: [{ qty: x.qty, dish: x.addedBy ? `added by ${x.addedBy}` : "" }], done: !!x.done });
@@ -1080,10 +1162,15 @@ function renderShopping() {
       <div class="card group"><h3>${esc(cat)}</h3>
         ${l.sort((a, b) => a.done - b.done || a.name.localeCompare(b.name)).map((i) => `
           <label class="item ${i.done ? "done" : ""}">
-            <input type="checkbox" data-key="${esc(i.key)}" ${i.done ? "checked" : ""} />
+            <input type="checkbox" data-key="${esc(i.key)}" data-keys="${esc((i.keys || [i.key]).join("|"))}" ${i.done ? "checked" : ""} />
             <span class="what">
-              <span class="name">${esc(i.name)}${i.uses.some((u) => u.qty) ? ` — <b>${esc(i.uses.map((u) => u.qty).filter(Boolean).join(" + "))}</b>` : ""}</span>
-              <div class="for">${esc(i.uses.map((u) => u.day ? `${u.dish} (${shortDay(u.day)})` : u.dish).join(" · "))}</div>
+              <span class="name">${esc(i.name)}${i.total ? ` — <b>${esc(i.total)}</b>`
+                : i.uses.some((u) => u.qty) ? ` — <b>${esc(i.uses.map((u) => u.qty).filter(Boolean).join(" + "))}</b>` : ""}</span>
+              <div class="for">${esc(i.uses.map((u) => {
+                const where = u.day ? `${u.dish} (${shortDay(u.day)})` : u.dish;
+                const amt = [u.qty, u.as].filter(Boolean).join(" ");
+                return i.total && i.uses.length > 1 && amt ? `${where}: ${amt}` : where;
+              }).join(" · "))}</div>
             </span>
             ${i.extraId ? `<button class="x" title="Remove" data-remove="${i.extraId}">×</button>` : ""}
           </label>`).join("")}
@@ -1108,16 +1195,16 @@ function renderShopping() {
   $("#tab-shopping").querySelectorAll("[data-clear-filter]").forEach((b) => (b.onclick = () => { dayFilter.clear(); renderShopping(); }));
 
   $("#tab-shopping").querySelectorAll("input[data-key]").forEach((cb) => {
-    cb.onchange = () => toggleItem(cb.dataset.key, cb.checked);
+    cb.onchange = () => toggleItem(cb.dataset.key, cb.checked, cb.dataset.keys.split("|"));
   });
   $("#tab-shopping").querySelectorAll("[data-remove]").forEach((b) => {
     b.onclick = (e) => { e.preventDefault(); store.remove("extras", b.dataset.remove); };
   });
 }
 
-async function toggleItem(key, done) {
+async function toggleItem(key, done, keys = [key]) {
   if (key.startsWith("extra:")) return store.update("extras", key.slice(6), { done });
-  const existing = state.checked.filter((c) => c.key === key);
+  const existing = state.checked.filter((c) => keys.includes(c.key));
   if (done && !existing.length) await store.add("checked", { key, by: me });
   if (!done) for (const c of existing) await store.remove("checked", c.id);
 }

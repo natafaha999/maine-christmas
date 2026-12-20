@@ -137,4 +137,14 @@ const BATCH_9 = {
   ],
 };
 
-export const SEEDS = [BATCH_1, BATCH_2, BATCH_3, BATCH_4, BATCH_5, BATCH_6, BATCH_7, BATCH_8, BATCH_9];
+const BATCH_10 = {
+  meals: [
+    wine("lorentz-crustaces", "Gustave Lorentz L'ami des Crustacés Pinot Blanc, Alsace", "White", "2024", 16, "2026-12-20",
+      "Made for shellfish: oysters, shrimp, lobster"),
+    wine("debourges-sancerre", "Charles Débourges Sancerre", "White", "2025", 25, "2026-12-20", "Oysters, sashimi, goat cheese"),
+    wine("courtage-rose", "Le Grand Courtâge Grande Cuvée Brut Rosé", "Sparkling", "NV", 20, "",
+      "Festive bubbles: toasts, brunch, cheese, salty snacks, strawberries"),
+  ],
+};
+
+export const SEEDS = [BATCH_1, BATCH_2, BATCH_3, BATCH_4, BATCH_5, BATCH_6, BATCH_7, BATCH_8, BATCH_9, BATCH_10];

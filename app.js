@@ -1,6 +1,6 @@
-import { createStore, applySeeds, familyKey, isPreview, WrongPassword } from "./store.js?v=202612172227";
-import { DAYS, DAY_LABELS, DAY_SLOTS, MEAL_SLOTS, SHOPPING_CATEGORIES } from "./firebase-config.js?v=202612172227";
-import { SEEDS } from "./seed.js?v=202612172227";
+import { createStore, applySeeds, familyKey, isPreview, WrongPassword } from "./store.js?v=202612202111";
+import { DAYS, DAY_LABELS, DAY_SLOTS, MEAL_SLOTS, SHOPPING_CATEGORIES } from "./firebase-config.js?v=202612202111";
+import { SEEDS } from "./seed.js?v=202612202111";
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const esc = (s = "") =>
@@ -801,6 +801,21 @@ function renderSpecial(slot) {
     const nLabels = list.filter((w) => w.label).length;
     $("#share-labels").hidden = !nLabels;
     $("#share-labels").textContent = `📤 Share ${plur(nLabels, "label")} for Claude`;
+    // One row per bottle: price and what it goes with, priciest first.
+    const rows = [...list].sort((a, b) => (+b.value || 0) - (+a.value || 0) || a.dish.localeCompare(b.dish));
+    $("#bottle-list").innerHTML = list.length
+      ? `<details class="card bottle-list" ${localStorage.getItem("xmas:listOpen") === "0" ? "" : "open"}>
+          <summary><b>📋 Every bottle: price &amp; pairings</b></summary>
+          <table><thead><tr><th>Wine</th><th>≈ $</th><th>Pairs with</th></tr></thead><tbody>
+          ${rows.map((w) => `<tr data-edit="${w.id}" class="wine-${(w.wineType || "Other").toLowerCase().replace(/é/g, "e")}">
+            <td><b>${esc(w.dish)}</b><div class="muted small">${[w.vintage, w.wineType, +w.bottles > 1 && w.bottles + " bottles", w.day && shortDay(w.day)].filter(Boolean).map(esc).join(" · ")}</div></td>
+            <td class="num">${w.value ? "$" + esc(w.value) : "–"}</td>
+            <td>${esc(pairsWith(w))}</td></tr>`).join("")}
+          </tbody></table></details>`
+      : "";
+    $("#bottle-list").querySelectorAll("tr[data-edit]").forEach((tr) => (tr.onclick = () => openDish(state.meals.find((m) => m.id === tr.dataset.edit))));
+    const ld = $("#bottle-list details");
+    if (ld) ld.ontoggle = () => localStorage.setItem("xmas:listOpen", ld.open ? "1" : "0");
     const det = $("#pairings details");
     if (det) det.ontoggle = () => localStorage.setItem("xmas:pairOpen", det.open ? "1" : "0");
     const value = list.filter((w) => !w.buy).reduce((n, w) => n + (+w.value || 0) * (+w.bottles || 1), 0);
@@ -817,6 +832,28 @@ function renderSpecial(slot) {
 document.querySelectorAll("#tab-sweets [data-new], #tab-wine [data-new], #tab-snacks [data-new]").forEach((b) => {
   b.onclick = () => openDish({ slot: b.dataset.new, day: "", ...(b.dataset.new === "Snacks" ? { buy: true } : {}) });
 });
+
+// What a bottle goes with: the note if it names food, else a guess from the grape or region.
+const GOES_WITH = [
+  [/champagne|cr[eé]mant|prosecco|cava|sparkling|brut/i, "Oysters, cheese, anything salty or fried"],
+  [/sauvignon|fum[eé]|sancerre|pouilly/i, "Oysters, sashimi, goat cheese, salads"],
+  [/pinot grigio|pinot gris|albari|vermentino/i, "Light seafood, veggies, cheese platter"],
+  [/chardonnay|burgundy|chablis/i, "Lobster, scallops, chicken"],
+  [/chenin|riesling/i, "Chicken, pork, pierogi, spicy food"],
+  [/pinot noir/i, "Salmon, chicken, turkey, mushrooms"],
+  [/brunello|barolo|nobile|chianti|sangiovese|toscan|tuscan/i, "Prime rib, steak, red-sauce pasta, aged cheese"],
+  [/pauillac|m[eé]doc|cabernet|napa|bordeaux|pessac|margaux/i, "Prime rib, steak, lamb"],
+  [/[eé]milion|pomerol|merlot|bourg/i, "Prime rib, roasts, mushrooms"],
+  [/zinfandel|shiraz|syrah|rh[oô]ne|ch[aâ]teauneuf|grenache/i, "Prime rib, sausages, BBQ"],
+  [/rioja|tempranillo|ribera|cigales/i, "Roasts, lamb, chorizo, hard cheese"],
+];
+function pairsWith(w) {
+  if (w.notes && /\b(with|prime rib|steak|oyster|sashimi|lobster|pasta|cheese|chicken|salmon|pizza|kielbasa|pierogi|roast|seafood)/i.test(w.notes)) return w.notes;
+  const hit = GOES_WITH.find(([re]) => re.test(w.dish || ""));
+  if (hit) return hit[1];
+  return { Red: "Red meat, roasts, hard cheese", White: "Seafood, chicken, cheese", Sparkling: "Oysters, cheese, salty snacks",
+    "Rosé": "Seafood, salads, cheese", Dessert: "Cookies, blue cheese" }[w.wineType] || (w.notes || "");
+}
 
 // ---------- rough retail price guide (US $ per bottle) ----------
 const PRICE_GUIDE = [

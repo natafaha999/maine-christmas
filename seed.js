@@ -106,4 +106,26 @@ const BATCH_7 = {
   ],
 };
 
-export const SEEDS = [BATCH_1, BATCH_2, BATCH_3, BATCH_4, BATCH_5, BATCH_6, BATCH_7];
+// Second round of Natasha's bottles (Dec 20). Values are rough retail estimates per bottle.
+const BATCH_8 = {
+  meals: [
+    wine("fonbadet-pauillac", "Château Fonbadet, Pauillac", "Red", "2017", 50, "2026-12-25", "Classic Cabernet-led Bordeaux: made for the prime rib"),
+    wine("faugeres-stemilion", "Château Faugères, Saint-Émilion Grand Cru Classé", "Red", "2019", 55, "2026-12-25",
+      "Rich Merlot blend from a great year; prime rib. Decant an hour ahead"),
+    wine("balestard-la-tonnelle", "Château Balestard la Tonnelle, Saint-Émilion Grand Cru Classé", "Red", "2019", 45, "",
+      "Plush and ready; roasts, steak or the cheese board"),
+    wine("larrivet-haut-brion", "Château Larrivet Haut-Brion, Pessac-Léognan", "Red", "2021", 45, "", "Elegant, earthy Bordeaux; roasts or mushrooms"),
+    wine("ailes-de-paloumey", "Ailes de Paloumey, Haut-Médoc", "Red", "2021", 20, "", "Easy-drinking Bordeaux for any night"),
+    wine("puy-damour-bourg", "Château Puy d'Amour, Côtes de Bourg", "Red", "2022", 18, "", "Juicy weeknight Bordeaux; burgers, kielbasa, pizza"),
+    wine("della-gherardesca-brunello", "Della Gherardesca Brunello di Montalcino", "Red", "", 50, "",
+      "Big Tuscan red; prime rib, steak or a rich pasta. Open an hour ahead"),
+    wine("poggio-landi-brunello", "Poggio Landi Brunello di Montalcino", "Red", "2021", 45, "",
+      "Young Brunello: decant. Prime rib, steak, aged cheese"),
+    wine("poggio-stella-nobile", "Poggio Stella Vino Nobile di Montepulciano", "Red", "2021", 25, "", "Sangiovese; pasta with red sauce, pizza, sausages"),
+    wine("toscaia-rosso", "Toscaia Toscana Rosso", "Red", "", 13, "", "Everyday Tuscan red; pizza and pasta night"),
+    wine("j-wilkes-pinot", "J. Wilkes Pinot Noir, Santa Maria Valley", "Red", "2021", 25, "",
+      "Light red; salmon, chicken, turkey, or with the Marsala chicken"),
+  ],
+};
+
+export const SEEDS = [BATCH_1, BATCH_2, BATCH_3, BATCH_4, BATCH_5, BATCH_6, BATCH_7, BATCH_8];

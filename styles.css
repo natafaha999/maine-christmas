@@ -367,3 +367,15 @@ dialog label.inline-label { font-weight: 600; }
 #recipe-body h4 { color: var(--green); margin: 14px 0 4px; text-transform: uppercase; letter-spacing: .04em; font-size: .9rem; }
 #recipe-body p { margin: 0 0 6px; }
 #recipe-photo-big { width: 100%; border-radius: 8px; margin: 6px 0 10px; }
+
+/* Cellar: one row per bottle */
+.bottle-list table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: .88rem; }
+.bottle-list th { text-align: left; font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); padding: 4px 6px; border-bottom: 1px solid var(--line); }
+.bottle-list td { padding: 7px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.bottle-list tr[data-edit] { cursor: pointer; }
+.bottle-list td:first-child { border-left: 4px solid #b8b1a6; }
+.bottle-list tr.wine-red td:first-child { border-left-color: #7a1f2b; }
+.bottle-list tr.wine-white td:first-child { border-left-color: #e3cf6f; }
+.bottle-list tr.wine-sparkling td:first-child { border-left-color: #d8c48a; }
+.bottle-list tr.wine-rose td:first-child { border-left-color: #e8a0a8; }
+.bottle-list td.num { white-space: nowrap; font-weight: 700; }

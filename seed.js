@@ -128,4 +128,13 @@ const BATCH_8 = {
   ],
 };
 
-export const SEEDS = [BATCH_1, BATCH_2, BATCH_3, BATCH_4, BATCH_5, BATCH_6, BATCH_7, BATCH_8];
+const BATCH_9 = {
+  meals: [
+    wine("bosman-chenin", "Bosman Family Vineyards Chenin Blanc, South Africa", "White", "", 15, "",
+      "Chicken Marsala, roast chicken, pork, pierogi"),
+    wine("mellot-sincerite", "Joseph Mellot Sincérité Sauvignon Blanc", "White", "2025", 16, "",
+      "Crisp Loire white: oysters, sashimi, goat cheese, salads"),
+  ],
+};
+
+export const SEEDS = [BATCH_1, BATCH_2, BATCH_3, BATCH_4, BATCH_5, BATCH_6, BATCH_7, BATCH_8, BATCH_9];
